@@ -168,7 +168,6 @@ fun RevisionSugerenciaScreen(
 @Composable
 fun RevisionSugerenciaRoute(
     api: SugerenciaIaApi,
-    usuarioId: Long,
     onVolver: () -> Unit
 ) {
     var idTexto by remember { mutableStateOf("") }
@@ -242,8 +241,7 @@ fun RevisionSugerenciaRoute(
                     ValidacionIaRequest(
                         aceptada = aceptada,
                         categoriaId = categoriaId,
-                        prioridadId = prioridadId,
-                        usuarioId = usuarioId
+                        prioridadId = prioridadId
                     )
                 )
 

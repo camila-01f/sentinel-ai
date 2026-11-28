@@ -11,8 +11,7 @@ data class SugerenciaIaRequest(
 data class ValidacionIaRequest(
     val aceptada: Boolean,
     val categoriaId: Long,
-    val prioridadId: Long,
-    val usuarioId: Long
+    val prioridadId: Long
 )
 
 data class SugerenciaIaResponse(
