@@ -6,7 +6,7 @@ import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 
-interface SentinelApi {
+interface SentinelApi : com.ujmd.sentinelai.data.SugerenciaIaApi, com.ujmd.sentinelai.data.ClasificacionIaApi {
     @POST("api/auth/login")
     suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
 

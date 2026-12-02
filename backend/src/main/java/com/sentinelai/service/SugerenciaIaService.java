@@ -15,9 +15,11 @@ import java.util.List;
 public class SugerenciaIaService {
 
     private final JdbcTemplate jdbc;
+    private final ClasificacionIaService clasificador;
 
-    public SugerenciaIaService(JdbcTemplate jdbc) {
+    public SugerenciaIaService(JdbcTemplate jdbc, ClasificacionIaService clasificador) {
         this.jdbc = jdbc;
+        this.clasificador = clasificador;
     }
 
     @Transactional
@@ -50,6 +52,39 @@ public class SugerenciaIaService {
         );
 
         return consultar(id);
+    }
+
+    @Transactional
+    public Map<String, Object> obtenerPorIncidente(Long incidenteId) {
+        List<String> descripciones = jdbc.queryForList(
+            "SELECT descripcion FROM incidentes WHERE id = ? FOR UPDATE",
+            String.class, incidenteId
+        );
+
+        if (descripciones.isEmpty()) {
+            throw new ResponseStatusException(
+                HttpStatus.NOT_FOUND, "Incidente no encontrado"
+            );
+        }
+
+        List<Map<String, Object>> existentes = jdbc.queryForList(
+            "SELECT * FROM sugerencias_ia WHERE incidente_id = ? ORDER BY id DESC LIMIT 1",
+            incidenteId
+        );
+
+        if (!existentes.isEmpty()) {
+            return existentes.get(0);
+        }
+
+        var c = clasificador.clasificar(descripciones.get(0));
+
+        return guardar(new SugerenciaIaRequest(
+            incidenteId,
+            c.categoriaId(),
+            c.prioridadId(),
+            c.justificacion(),
+            c.fuente()
+        ));
     }
 
     public Map<String, Object> consultar(Long id) {

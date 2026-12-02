@@ -30,6 +30,13 @@ public class SugerenciaIaController {
         return servicio.guardar(request);
     }
 
+    @PostMapping("/incidente/{incidenteId}")
+    public Map<String, Object> obtenerPorIncidente(
+        @PathVariable Long incidenteId
+    ) {
+        return servicio.obtenerPorIncidente(incidenteId);
+    }
+
     @GetMapping("/{id}")
     public Map<String, Object> consultar(
         @PathVariable Long id

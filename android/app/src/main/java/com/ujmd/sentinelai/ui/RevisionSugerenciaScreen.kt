@@ -168,9 +168,10 @@ fun RevisionSugerenciaScreen(
 @Composable
 fun RevisionSugerenciaRoute(
     api: SugerenciaIaApi,
+    incidenteId: Long,
     onVolver: () -> Unit
 ) {
-    var idTexto by remember { mutableStateOf("") }
+    val idTexto = incidenteId.toString()
     var sugerencia by remember {
         mutableStateOf<SugerenciaIaResponse?>(null)
     }
@@ -210,7 +211,7 @@ fun RevisionSugerenciaRoute(
 
         scope.launch {
             try {
-                sugerencia = api.consultar(id)
+                sugerencia = api.obtenerPorIncidente(id)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -260,6 +261,10 @@ fun RevisionSugerenciaRoute(
         }
     }
 
+    LaunchedEffect(incidenteId) {
+        consultar()
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -278,28 +283,6 @@ fun RevisionSugerenciaRoute(
             "Revisión de sugerencias IA",
             style = MaterialTheme.typography.headlineSmall
         )
-
-        OutlinedTextField(
-            value = idTexto,
-            onValueChange = {
-                idTexto = it.filter { c -> c.isDigit() }
-                sugerencia = null
-                confirmacion = null
-                error = null
-            },
-            label = { Text("ID de sugerencia") },
-            singleLine = true,
-            enabled = !ocupado,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Button(
-            onClick = { consultar() },
-            enabled = !ocupado,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Consultar sugerencia")
-        }
 
         if (ocupado) {
             LinearProgressIndicator(

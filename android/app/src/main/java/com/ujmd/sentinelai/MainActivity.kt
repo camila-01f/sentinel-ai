@@ -109,9 +109,10 @@ fun SentinelAppNavigation() {
             arguments = listOf(navArgument("incidenteId") { type = NavType.LongType })
         ) { backStackEntry ->
             val id = backStackEntry.arguments?.getLong("incidenteId") ?: 0L
-            RevisionIaBridgeScreen(
+            com.ujmd.sentinelai.ui.RevisionSugerenciaRoute(
+                api = remember { apiProvider() },
                 incidenteId = id,
-                onBack = {
+                onVolver = {
                     navController.navigate("incidentes") {
                         popUpTo("incidentes") { inclusive = true }
                     }
