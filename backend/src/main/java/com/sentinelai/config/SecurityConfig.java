@@ -25,7 +25,9 @@ import java.io.IOException;
  * Reglas de acceso de la API.
  *  - Público: login, estado de la API y catálogos de solo lectura.
  *  - Recursos: cualquier usuario autenticado los consulta; solo SUPERVISOR los crea, edita o elimina.
- *  - Incidentes: cualquier usuario autenticado los consulta, registra y edita; solo SUPERVISOR los elimina.
+ *  - Incidentes: cualquier usuario autenticado los consulta, registra, edita, cambia de estado y sincroniza;
+ *    solo SUPERVISOR los elimina (y solo él puede cerrarlos, regla aplicada en SeguimientoService).
+ *  - Asignaciones: solo SUPERVISOR asigna recursos.
  *  - Todo lo demás (incluida la IA) requiere un token válido.
  */
 @Configuration
@@ -62,6 +64,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/recursos", "/api/recursos/**").authenticated()
                 .requestMatchers("/api/recursos", "/api/recursos/**").hasRole("SUPERVISOR")
                 .requestMatchers(HttpMethod.DELETE, "/api/incidentes/**").hasRole("SUPERVISOR")
+                .requestMatchers(HttpMethod.POST, "/api/asignaciones").hasRole("SUPERVISOR")
                 .anyRequest().authenticated())
             .addFilterBefore(new JwtAuthFilter(jwtService), UsernamePasswordAuthenticationFilter.class);
         return http.build();

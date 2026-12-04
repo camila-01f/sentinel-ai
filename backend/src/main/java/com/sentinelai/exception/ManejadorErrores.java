@@ -37,6 +37,11 @@ public class ManejadorErrores {
         return respuesta(HttpStatus.CONFLICT, e.getMessage());
     }
 
+    @ExceptionHandler(PermisoDenegadoException.class)
+    public ResponseEntity<Map<String, Object>> permisoDenegado(PermisoDenegadoException e) {
+        return respuesta(HttpStatus.FORBIDDEN, e.getMessage());
+    }
+
     @ExceptionHandler(CredencialesInvalidasException.class)
     public ResponseEntity<Map<String, Object>> credenciales(CredencialesInvalidasException e) {
         return respuesta(HttpStatus.UNAUTHORIZED, e.getMessage());
