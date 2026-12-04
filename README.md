@@ -86,6 +86,12 @@ Errores: `401` sin token o token inválido, `403` cuando el rol no tiene permiso
 | POST | `/api/incidentes` | Autenticado | Registra un incidente (201). Si el `uuid` ya existe devuelve el existente (200) sin duplicar |
 | PUT | `/api/incidentes/{id}` | Autenticado | Edita descripción, referencia, categoría y prioridad |
 | DELETE | `/api/incidentes/{id}` | SUPERVISOR | Elimina el incidente y libera sus recursos |
+| POST | `/api/asignaciones` | SUPERVISOR | Asigna un recurso disponible a un incidente abierto |
+| GET | `/api/incidentes/{id}/asignaciones` | Autenticado | Recursos asignados al incidente (activos e históricos) |
+| PATCH | `/api/incidentes/{id}/estado` | Autenticado | Avanza al estado siguiente (cerrar: solo SUPERVISOR) |
+| GET | `/api/incidentes/{id}/bitacora` | Autenticado | Historial del incidente en orden cronológico |
+| POST | `/api/incidentes/sincronizar` | Autenticado | Recibe incidentes registrados sin conexión (máx. 100 por lote) |
+| GET | `/api/dashboard/indicadores` | Autenticado | Indicadores operativos |
 
 Ejemplo de registro de incidente:
 
@@ -100,6 +106,28 @@ Ejemplo de registro de incidente:
   "categoriaId": 4
 }
 ```
+
+## Operación de incidentes (Entrega 3)
+
+**Estados:** `Reportado → Asignado → En atención → Resuelto → Cerrado`
+
+- Solo se avanza al estado siguiente; saltar o retroceder responde `409`.
+- Asignar un recurso a un incidente *Reportado* lo pasa a *Asignado* automáticamente. Para pasar a *Asignado* a mano debe existir un recurso asignado.
+- Al pasar a *Resuelto* se liberan los recursos asignados (vuelven a estar disponibles).
+- Solo el SUPERVISOR puede cerrar (`403` para el agente). Un incidente cerrado no admite cambios.
+- Cada asignación y cada cambio de estado queda en la bitácora con usuario, fecha y comentario.
+
+**Sincronización offline:** la app envía los incidentes guardados sin conexión a `POST /api/incidentes/sincronizar`. Cada incidente se procesa por separado:
+
+| Resultado | Significado |
+|-----------|-------------|
+| `CREADO` | Se registró por primera vez |
+| `DUPLICADO` | Ese `uuid` ya existía; no se duplica (reenvío seguro) |
+| `RECHAZADO` | Datos inválidos; no afecta a los demás incidentes del lote |
+
+**Dashboard:** total de incidentes, pendientes, en proceso, resueltos, críticos abiertos, recursos disponibles y ocupados, incidentes abiertos por prioridad y por categoría, y tiempo promedio de atención (minutos entre el reporte y la resolución).
+
+Pruebas de la Entrega 3 en Postman: `docs/Sentinel_AI_Entrega3.postman_collection.json` (27 peticiones; ejecutar completa con el Runner).
 
 ## Usuarios de prueba
 
