@@ -27,6 +27,7 @@ import static org.mockito.Mockito.*;
 class SincronizacionServiceTest {
 
     @Mock IncidenteService incidenteService;
+    @Mock SugerenciaIaService sugerenciasIa;
 
     private ValidatorFactory factory;
     private SincronizacionService service;
@@ -36,7 +37,7 @@ class SincronizacionServiceTest {
     void preparar() {
         factory = Validation.buildDefaultValidatorFactory();
         Validator validator = factory.getValidator();
-        service = new SincronizacionService(incidenteService, validator);
+        service = new SincronizacionService(incidenteService, validator, sugerenciasIa);
     }
 
     @AfterEach
@@ -67,6 +68,8 @@ class SincronizacionServiceTest {
         assertThat(r.duplicadosOmitidos()).isEqualTo(1);
         assertThat(r.rechazados()).isZero();
         assertThat(r.detalle()).extracting("resultado").containsExactly("CREADO", "DUPLICADO");
+        verify(sugerenciasIa).obtenerPorIncidente(20L);
+        verify(sugerenciasIa).obtenerPorIncidente(7L);
     }
 
     @Test
@@ -93,5 +96,32 @@ class SincronizacionServiceTest {
 
         assertThat(r.rechazados()).isEqualTo(1);
         assertThat(r.detalle().get(0).mensaje()).contains("categoría");
+    }
+
+    @Test
+    void generaSugerenciaAlSincronizar() {
+        when(incidenteService.registrar(any(), any()))
+                .thenReturn(resultado(30, true));
+
+        SyncResponse r = service.sincronizar(
+                List.of(valido(UUID.randomUUID())), agente);
+
+        assertThat(r.procesados()).isEqualTo(1);
+        verify(sugerenciasIa).obtenerPorIncidente(30L);
+    }
+
+    @Test
+    void permiteReintentarSiFallaLaSugerencia() {
+        when(incidenteService.registrar(any(), any()))
+                .thenReturn(resultado(31, true));
+
+        when(sugerenciasIa.obtenerPorIncidente(31L))
+                .thenThrow(new IllegalStateException("Fallo temporal"));
+
+        SyncResponse r = service.sincronizar(
+                List.of(valido(UUID.randomUUID())), agente);
+
+        assertThat(r.rechazados()).isEqualTo(1);
+        assertThat(r.procesados()).isZero();
     }
 }

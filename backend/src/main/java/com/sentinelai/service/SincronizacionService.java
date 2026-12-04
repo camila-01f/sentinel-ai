@@ -26,10 +26,12 @@ public class SincronizacionService {
 
     private final IncidenteService incidenteService;
     private final Validator validator;
+    private final SugerenciaIaService sugerenciasIa;
 
-    public SincronizacionService(IncidenteService incidenteService, Validator validator) {
+    public SincronizacionService(IncidenteService incidenteService, Validator validator, SugerenciaIaService sugerenciasIa) {
         this.incidenteService = incidenteService;
         this.validator = validator;
+        this.sugerenciasIa = sugerenciasIa;
     }
 
     public SyncResponse sincronizar(List<IncidenteRequest> lote, UsuarioAutenticado usuario) {
@@ -53,6 +55,22 @@ public class SincronizacionService {
             }
             try {
                 ResultadoRegistro r = incidenteService.registrar(item, usuario);
+
+                if (!java.util.Objects.equals(r.incidente().reportadoPorId(), usuario.id())) {
+                    rechazados++;
+                    detalle.add(new SyncResultado(uuid, "RECHAZADO", null,
+                            "El incidente pertenece a otro usuario"));
+                    continue;
+                }
+
+                try {
+                    sugerenciasIa.obtenerPorIncidente(r.incidente().id().longValue());
+                } catch (RuntimeException e) {
+                    rechazados++;
+                    detalle.add(new SyncResultado(uuid, "RECHAZADO", null,
+                            "Clasificacion pendiente. Reintente la sincronizacion"));
+                    continue;
+                }
                 if (r.creado()) {
                     creados++;
                     detalle.add(new SyncResultado(uuid, "CREADO", r.incidente().id(), null));
@@ -65,8 +83,7 @@ public class SincronizacionService {
                 detalle.add(new SyncResultado(uuid, "RECHAZADO", null, e.getMessage()));
             } catch (DataIntegrityViolationException e) {
                 // Dos envíos simultáneos del mismo uuid: el índice único evitó el duplicado.
-                duplicados++;
-                detalle.add(new SyncResultado(uuid, "DUPLICADO", null, "Ya estaba registrado"));
+                rechazados++; detalle.add(new SyncResultado(uuid, "RECHAZADO", null, "Conflicto de integridad. Reintente la sincronizacion"));
             }
         }
 

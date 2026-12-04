@@ -110,7 +110,15 @@ data class SyncRequest(
     val incidentes: List<IncidenteRequest>
 )
 
+data class SyncResultado(
+    val uuid: String?,
+    val resultado: String,
+    val incidenteId: Long?,
+    val mensaje: String?
+)
+
 data class SyncResponse(
+    val detalle: List<SyncResultado>? = null,
     val procesados: Int = 0,
     val duplicadosOmitidos: Int = 0,
     val mensaje: String? = null
@@ -125,3 +133,14 @@ data class DashboardIndicadores(
     val criticos: Int = 0,
     val recursosDisponibles: Int = 0
 )
+
+fun SyncResponse.uuidsConfirmados(enviados: List<String>): List<String> {
+    return detalle.orEmpty()
+        .filter {
+            it.resultado in listOf("CREADO", "DUPLICADO") &&
+                it.incidenteId != null
+        }
+        .mapNotNull { it.uuid }
+        .filter { it in enviados }
+        .distinct()
+}

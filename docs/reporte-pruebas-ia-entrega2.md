@@ -78,3 +78,27 @@ https://github.com/camila-01f/sentinel-ai/pull/16
 - 0 fallos, 0 errores, 0 omitidas.
 - BUILD SUCCESS.
 - Pendiente: pruebas funcionales IA con JWT y Android.
+
+## Integracion final de IA y sincronizacion offline - 04/12/2026
+
+- Backend: 80 pruebas automatizadas aprobadas, sin fallos.
+- Android: compilacion y pruebas unitarias satisfactorias.
+- APK instalado correctamente en dispositivo fisico.
+- Backend conectado a PostgreSQL 17.11 con 11 tablas.
+- Incidente de prueba offline registrado con ID 20.
+- Sugerencia persistida con ID 19, fuente IA.
+- Propietario del incidente: agente ID 2.
+- Sugerencia pendiente de validacion humana.
+- Sincronizacion con confirmacion individual por UUID.
+- Migracion Room de version 1 a 2.
+- Filtrado de registros pendientes por cuenta y servidor.
+- Los registros antiguos sin propietario se conservan sin sincronizar automaticamente.
+
+### Alcance de la verificacion
+
+Se comprobo la persistencia del incidente y su sugerencia
+en PostgreSQL. La generacion automatica antes de abrir
+la pantalla de revision, la ausencia de duplicados ante
+reenvios y el aislamiento entre cuentas requieren
+verificacion funcional adicional.
+
