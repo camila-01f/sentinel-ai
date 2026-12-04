@@ -104,3 +104,36 @@ backend correspondiente. No se declara aprobada sin una
 prueba completa de extremo a extremo.
 
 Todas las pruebas utilizan datos ficticios de demostracion.
+## Resultados finales - 4 de diciembre de 2026
+
+- Backend: 62 pruebas aprobadas, cero fallos.
+- Android: 5 pruebas unitarias aprobadas.
+- Compilacion e instalacion del APK: exitosas.
+- Comprobaciones funcionales previas: 11 aprobadas.
+- Newman 6.2.3: 51 solicitudes ejecutadas.
+- Validaciones Postman: 78 aprobadas, cero fallos.
+- Duracion de la coleccion: 9.8 segundos.
+- Tiempo promedio de respuesta: 107 ms.
+- Gemini real: fuente IA, categoria 2, prioridad 1.
+- Fallback controlado: fuente REGLAS, categoria 4, prioridad 2.
+- Gemini restaurado y comprobado despues del fallback.
+- PostgreSQL 17.11 conectado correctamente.
+- Aceptacion y correccion humana persistidas.
+- Restricciones de acceso por JWT y propiedad verificadas.
+- Asistente con consultas autorizadas a PostgreSQL verificado.
+
+### Evidencias
+
+- evidencias-ia/08-prueba-fallback.json
+- evidencias-ia/09-prueba-gemini.json
+
+La prueba de fallback se realizo deshabilitando temporalmente
+el modelo Gemini, no mediante una caida real del proveedor.
+Los acentos de las evidencias JSON fueron normalizados debido
+a la codificacion de Windows PowerShell.
+
+La integracion automatica de IA durante la sincronizacion
+offline permanece pendiente de coordinacion con el backend.
+
+El reporte HTML de Newman se conserva localmente hasta
+verificar que no contiene credenciales ni tokens.
