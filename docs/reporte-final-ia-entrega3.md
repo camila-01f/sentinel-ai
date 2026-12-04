@@ -137,3 +137,19 @@ offline permanece pendiente de coordinacion con el backend.
 
 El reporte HTML de Newman se conserva localmente hasta
 verificar que no contiene credenciales ni tokens.
+
+## Evidencias visuales finales
+
+- evidencias-ia/01-asistente.png: consulta a PostgreSQL.
+- evidencias-ia/02-consulta-no-soportada.png: control de alcance.
+- evidencias-ia/03-sugerencia-ia.png: sugerencia pendiente.
+- evidencias-ia/04-sugerencia-aceptada.png: aceptacion humana.
+- evidencias-ia/06-correccion-agente.png: correccion y reglas de respaldo.
+- evidencias-ia/07-resultados-postman.png: 78 validaciones sin fallos.
+- evidencias-ia/08-prueba-fallback.json: fallback actualizado.
+- evidencias-ia/09-prueba-gemini.json: clasificacion real.
+
+Las ocho evidencias fueron revisadas.
+La captura 05 se excluyo por no demostrar la sugerencia.
+El reporte HTML permanece local por precaucion.
+Pull Request de integracion: #19.
