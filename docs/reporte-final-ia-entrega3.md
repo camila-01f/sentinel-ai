@@ -19,11 +19,11 @@ Responsable: Integrante C
 
 | Prueba | Aprobadas | Fallos |
 |---|---:|---:|
-| Backend Maven | 56 | 0 |
+| Backend Maven | 62 | 0 |
 | Android Gradle | 5 | 0 |
 | Comprobaciones funcionales de seguridad y persistencia | 11 | 0 |
 
-Total: 72 comprobaciones aprobadas.
+Total: 78 comprobaciones aprobadas en estos tres conjuntos de pruebas.
 
 ## Clasificacion real
 
@@ -93,11 +93,11 @@ consultas predefinidas. No genera SQL libre mediante un LLM.
 
 ## Pendientes de verificacion final
 
-- Ejecutar la coleccion Postman actualizada.
-- Revalidar fallback con Gemini desactivado.
+- [x] Coleccion Postman ejecutada: 78 validaciones aprobadas.
+- [x] Fallback revalidado y Gemini restaurado.
 - Capturar evidencias funcionales en Android.
 - Integrar y verificar clasificacion durante sincronizacion offline.
-- Publicar la rama y solicitar revision mediante Pull Request.
+- [x] Rama publicada y Pull Request #19 creado.
 
 La sincronizacion offline depende de la integracion con el
 backend correspondiente. No se declara aprobada sin una
