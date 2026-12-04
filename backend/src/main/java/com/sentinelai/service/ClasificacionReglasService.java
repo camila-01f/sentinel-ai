@@ -15,6 +15,11 @@ public class ClasificacionReglasService {
             Normalizer.Form.NFD
         ).replaceAll("\\p{M}", "");
 
+        texto = texto.replaceAll(
+            "\\b(?:sin|no hay|no hubo|no se reportan)\\s+(?:personas?\\s+)?(?:herid[oa]s?|lesionad[oa]s?|atrapad[oa]s?)\\b",
+            " "
+        );
+
         long categoriaId = 6L;
         long prioridadId = 3L;
         String categoria = "Otro";
