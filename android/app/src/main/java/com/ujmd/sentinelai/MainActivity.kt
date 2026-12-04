@@ -66,6 +66,7 @@ fun SentinelAppNavigation() {
                     navController.navigate("detalle_incidente")
                 },
                 onIrRecursos = { navController.navigate("recursos") },
+                    onIrAsistente = { navController.navigate("asistente") },
                 onLogout = {
                     navController.navigate("login") {
                         popUpTo("incidentes") { inclusive = true }
@@ -96,7 +97,13 @@ fun SentinelAppNavigation() {
             }
         }
 
-        composable("recursos") {
+        composable("asistente") {
+    com.ujmd.sentinelai.ui.AsistenteScreen(
+        api = remember { apiProvider() },
+        onVolver = { navController.popBackStack() }
+    )
+}
+composable("recursos") {
             RecursosScreen(
                 viewModel = recursosVm,
                 onBack = { navController.popBackStack() }

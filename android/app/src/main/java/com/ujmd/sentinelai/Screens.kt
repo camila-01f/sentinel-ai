@@ -132,6 +132,7 @@ fun IncidentesListScreen(
     onNuevoIncidente: () -> Unit,
     onVerDetalle: (Incidente) -> Unit,
     onIrRecursos: () -> Unit,
+    onIrAsistente: () -> Unit,
     onLogout: () -> Unit
 ) {
     LaunchedEffect(Unit) { viewModel.cargarTodo() }
@@ -148,6 +149,7 @@ fun IncidentesListScreen(
                 },
                 actions = {
                     if (esSupervisor) {
+                        TextButton(onClick = onIrAsistente) { Text("IA") }
                         TextButton(onClick = onIrRecursos) {
                             Icon(Icons.Default.LocalShipping, contentDescription = null)
                             Spacer(Modifier.width(4.dp))
