@@ -32,12 +32,14 @@ class MainActivity : ComponentActivity() {
 fun SentinelAppNavigation() {
     val context = LocalContext.current
     val storage = remember { SessionManager(context) }
+    val offlineQueue = remember { RoomOfflineQueueStorage(context) }
     val apiProvider = remember { { RetrofitClient.create(storage) } }
 
     val loginVm = remember { LoginViewModel(apiProvider, storage) }
-    val incidentesVm = remember { IncidentesViewModel(apiProvider) }
+    val incidentesVm = remember { IncidentesViewModel(apiProvider, offlineQueue) }
     val recursosVm = remember { RecursosViewModel(apiProvider) }
 
+    val pendientesOffline by incidentesVm.pendientesOfflineFlow.collectAsState(initial = 0)
     val navController = rememberNavController()
     var incidenteSeleccionado by remember { mutableStateOf<Incidente?>(null) }
 
@@ -66,6 +68,8 @@ fun SentinelAppNavigation() {
                     navController.navigate("detalle_incidente")
                 },
                 onIrRecursos = { navController.navigate("recursos") },
+                onIrMapa = { navController.navigate("mapa") },
+                onIrDashboard = { navController.navigate("dashboard") },
                 onLogout = {
                     navController.navigate("login") {
                         popUpTo("incidentes") { inclusive = true }
@@ -91,7 +95,18 @@ fun SentinelAppNavigation() {
                 DetalleIncidenteScreen(
                     incidente = inc,
                     onBack = { navController.popBackStack() },
+                    onIrGestion = { navController.navigate("gestion_incidente") },
                     onIrRevisionIa = { id -> navController.navigate("revision_ia/$id") }
+                )
+            }
+        }
+
+        composable("gestion_incidente") {
+            incidenteSeleccionado?.let { inc ->
+                GestionIncidenteScreen(
+                    incidente = inc,
+                    api = apiProvider(),
+                    onBack = { navController.popBackStack() }
                 )
             }
         }
@@ -103,7 +118,22 @@ fun SentinelAppNavigation() {
             )
         }
 
-        // Ruta lista para que el Integrante C conecte su pantalla de Revisión IA
+        composable("mapa") {
+            MapaIncidentesScreen(
+                incidentes = incidentesVm.incidentes,
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable("dashboard") {
+            DashboardScreen(
+                api = apiProvider(),
+                pendientesOffline = pendientesOffline,
+                onSincronizarAhora = { incidentesVm.sincronizarPendientes() },
+                onBack = { navController.popBackStack() }
+            )
+        }
+
         composable(
             route = "revision_ia/{incidenteId}",
             arguments = listOf(navArgument("incidenteId") { type = NavType.LongType })

@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -77,7 +78,7 @@ fun LoginScreen(
                         baseUrl = it
                         storage.saveBaseUrl(it)
                     },
-                    label = { Text("URL Backend (ej. ngrok)") },
+                    label = { Text("URL Backend (ej. ngrok o localhost)") },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true
                 )
@@ -110,7 +111,9 @@ fun LoginScreen(
 
             Button(
                 onClick = { viewModel.iniciarSesion(correo, password, onLoginSuccess) },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
                 enabled = !viewModel.cargando
             ) {
                 if (viewModel.cargando) {
@@ -123,7 +126,7 @@ fun LoginScreen(
     }
 }
 
-// 2. LISTA DE INCIDENTES (HU-02 / Navegación principal)
+// 2. LISTA DE INCIDENTES + ACCESO A MAPA, DASHBOARD, RECURSOS Y COLA OFFLINE
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun IncidentesListScreen(
@@ -132,10 +135,13 @@ fun IncidentesListScreen(
     onNuevoIncidente: () -> Unit,
     onVerDetalle: (Incidente) -> Unit,
     onIrRecursos: () -> Unit,
+    onIrMapa: () -> Unit,
+    onIrDashboard: () -> Unit,
     onLogout: () -> Unit
 ) {
     LaunchedEffect(Unit) { viewModel.cargarTodo() }
     val esSupervisor = storage.getRol().uppercase().contains("SUPERVISOR")
+    val pendientesOffline by viewModel.pendientesOfflineFlow.collectAsState(initial = 0)
 
     Scaffold(
         topBar = {
@@ -147,11 +153,15 @@ fun IncidentesListScreen(
                     }
                 },
                 actions = {
+                    IconButton(onClick = onIrMapa) {
+                        Icon(Icons.Default.Map, contentDescription = "Mapa GPS")
+                    }
+                    IconButton(onClick = onIrDashboard) {
+                        Icon(Icons.Default.BarChart, contentDescription = "Dashboard")
+                    }
                     if (esSupervisor) {
-                        TextButton(onClick = onIrRecursos) {
-                            Icon(Icons.Default.LocalShipping, contentDescription = null)
-                            Spacer(Modifier.width(4.dp))
-                            Text("Recursos")
+                        IconButton(onClick = onIrRecursos) {
+                            Icon(Icons.Default.LocalShipping, contentDescription = "Recursos")
                         }
                     }
                     IconButton(onClick = { viewModel.cargarTodo() }) {
@@ -172,49 +182,97 @@ fun IncidentesListScreen(
             }
         }
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
-            when {
-                viewModel.cargando -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
-                viewModel.error != null -> {
-                    Column(modifier = Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(viewModel.error!!, color = MaterialTheme.colorScheme.error)
-                        Spacer(Modifier.height(8.dp))
-                        Button(onClick = { viewModel.cargarTodo() }) { Text("Reintentar") }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            // Indicador de cola offline local (Room)
+            if (pendientesOffline > 0) {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Default.CloudOff, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                "$pendientesOffline pendiente(s) en cola local",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                        TextButton(onClick = { viewModel.sincronizarPendientes() }) {
+                            Text("Sincronizar")
+                        }
                     }
                 }
-                viewModel.incidentes.isEmpty() -> {
-                    Text(
-                        "No hay incidentes registrados.\nPulsa + para reportar el primero.",
-                        modifier = Modifier.align(Alignment.Center)
-                    )
-                }
-                else -> {
-                    LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(viewModel.incidentes) { inc ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth().clickable { onVerDetalle(inc) },
-                                elevation = CardDefaults.cardElevation(2.dp)
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Text(
-                                            text = inc.displayCategoria(),
-                                            fontWeight = FontWeight.Bold,
-                                            style = MaterialTheme.typography.titleSmall
-                                        )
-                                        AssistChip(
-                                            onClick = {},
-                                            label = { Text("${inc.displayPrioridad()} · ${inc.displayEstado()}") }
-                                        )
-                                    }
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(inc.descripcion, maxLines = 2, style = MaterialTheme.typography.bodyMedium)
-                                    if (!inc.referencia.isNullOrBlank()) {
+            }
+
+            viewModel.mensajeSync?.let { msg ->
+                Text(msg, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodySmall)
+            }
+
+            Box(modifier = Modifier.fillMaxSize()) {
+                when {
+                    viewModel.cargando -> CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                    viewModel.error != null && viewModel.incidentes.isEmpty() -> {
+                        Column(
+                            modifier = Modifier.align(Alignment.Center),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(viewModel.error!!, color = MaterialTheme.colorScheme.error)
+                            Spacer(Modifier.height(8.dp))
+                            Button(onClick = { viewModel.cargarTodo() }) { Text("Reintentar") }
+                        }
+                    }
+                    viewModel.incidentes.isEmpty() -> {
+                        Text(
+                            "No hay incidentes registrados.\nPulsa + para reportar el primero.",
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    }
+                    else -> {
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            items(viewModel.incidentes) { inc ->
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onVerDetalle(inc) },
+                                    elevation = CardDefaults.cardElevation(2.dp)
+                                ) {
+                                    Column(modifier = Modifier.padding(14.dp)) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Text(
+                                                text = inc.displayCategoria(),
+                                                fontWeight = FontWeight.Bold,
+                                                style = MaterialTheme.typography.titleSmall
+                                            )
+                                            AssistChip(
+                                                onClick = {},
+                                                label = { Text("${inc.displayPrioridad()} · ${inc.displayEstado()}") }
+                                            )
+                                        }
                                         Spacer(Modifier.height(4.dp))
-                                        Text("📍 ${inc.referencia}", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                                        Text(inc.descripcion, maxLines = 2, style = MaterialTheme.typography.bodyMedium)
+                                        if (!inc.referencia.isNullOrBlank()) {
+                                            Spacer(Modifier.height(4.dp))
+                                            Text(
+                                                "📍 ${inc.referencia}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = Color.Gray
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -226,7 +284,7 @@ fun IncidentesListScreen(
     }
 }
 
-// 3. FORMULARIO NUEVO INCIDENTE CON GPS Y VOZ (HU-02 y HU-03)
+// 3. FORMULARIO NUEVO INCIDENTE CON GPS, VOZ Y RESPALDO OFFLINE
 @SuppressLint("MissingPermission")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -236,6 +294,7 @@ fun NuevoIncidenteScreen(
     onIrRevisionIa: (Long) -> Unit
 ) {
     val context = LocalContext.current
+    val isPreview = LocalInspectionMode.current
     var descripcion by remember { mutableStateOf("") }
     var origen by remember { mutableStateOf("TEXTO") }
     var referencia by remember { mutableStateOf("") }
@@ -245,7 +304,6 @@ fun NuevoIncidenteScreen(
     var categoriaSeleccionada by remember { mutableStateOf<CatalogoItem?>(null) }
     var errorVoz by remember { mutableStateOf<String?>(null) }
 
-    // Lanzador de reconocimiento de voz (HU-03)
     val voiceLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -260,7 +318,6 @@ fun NuevoIncidenteScreen(
         }
     }
 
-    // Lanzador de permisos de ubicación GPS (HU-02)
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) { perms ->
@@ -274,7 +331,7 @@ fun NuevoIncidenteScreen(
                     longitud = loc.longitude
                     gpsEstado = "Ubicación GPS obtenida del dispositivo"
                 } else {
-                    gpsEstado = "GPS activo (usando coordenadas predeterminadas del emulador)"
+                    gpsEstado = "GPS activo (usando coordenadas predeterminadas)"
                 }
             }
         } else {
@@ -283,9 +340,14 @@ fun NuevoIncidenteScreen(
     }
 
     LaunchedEffect(Unit) {
-        locationPermissionLauncher.launch(
-            arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
-        )
+        if (!isPreview) {
+            try {
+                locationPermissionLauncher.launch(
+                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
+                )
+            } catch (_: Exception) {
+            }
+        }
     }
 
     Scaffold(
@@ -311,10 +373,11 @@ fun NuevoIncidenteScreen(
                 value = descripcion,
                 onValueChange = { descripcion = it },
                 label = { Text("Descripción del incidente (mín. 10 caracteres)") },
-                modifier = Modifier.fillMaxWidth().height(130.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(130.dp)
             )
 
-            // Botón de dictado por voz (HU-03)
             OutlinedButton(
                 onClick = {
                     val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -325,7 +388,7 @@ fun NuevoIncidenteScreen(
                     try {
                         voiceLauncher.launch(intent)
                     } catch (_: Exception) {
-                        errorVoz = "Reconocimiento de voz no disponible en este emulador; puede escribir manualmente."
+                        errorVoz = "Reconocimiento de voz no disponible; puede escribir manualmente."
                     }
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -339,7 +402,6 @@ fun NuevoIncidenteScreen(
                 Text(it, color = MaterialTheme.colorScheme.secondary, style = MaterialTheme.typography.bodySmall)
             }
 
-            // Tarjeta de ubicación GPS
             Card(modifier = Modifier.fillMaxWidth()) {
                 Row(
                     modifier = Modifier.padding(12.dp),
@@ -347,11 +409,17 @@ fun NuevoIncidenteScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("📍 Lat: $latitud, Lon: $longitud", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "📍 Lat: $latitud, Lon: $longitud",
+                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                         Text(gpsEstado, style = MaterialTheme.typography.labelSmall)
                     }
                     IconButton(onClick = {
-                        locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION))
+                        if (!isPreview) {
+                            locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION))
+                        }
                     }) {
                         Icon(Icons.Default.MyLocation, contentDescription = "Actualizar GPS")
                     }
@@ -367,7 +435,7 @@ fun NuevoIncidenteScreen(
             )
 
             if (viewModel.categorias.isNotEmpty()) {
-                Text("Categoría inicial (opcional, IA sugerirá):", style = MaterialTheme.typography.labelMedium)
+                Text("Categoría inicial (opcional):", style = MaterialTheme.typography.labelMedium)
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     viewModel.categorias.take(3).forEach { cat ->
                         FilterChip(
@@ -394,25 +462,32 @@ fun NuevoIncidenteScreen(
                         longitud = longitud,
                         referencia = referencia,
                         categoriaId = categoriaSeleccionada?.id
-                    ) { nuevoId ->
-                        if (nuevoId != null) onIrRevisionIa(nuevoId) else onBack()
+                    ) { nuevoId, guardadoOffline ->
+                        if (guardadoOffline || nuevoId == null) {
+                            onBack()
+                        } else {
+                            onIrRevisionIa(nuevoId)
+                        }
                     }
                 },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(50.dp),
                 enabled = !viewModel.cargando
             ) {
-                Text(if (viewModel.cargando) "Guardando..." else "Guardar y Analizar con IA")
+                Text(if (viewModel.cargando) "Guardando..." else "Guardar Incidente")
             }
         }
     }
 }
 
-// 4. DETALLE DE INCIDENTE (HU-02 + Enlace a Revisión IA del Integrante C)
+// 4. DETALLE DE INCIDENTE (CONECTA A GESTIÓN OPERATIVA Y REVISIÓN IA)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetalleIncidenteScreen(
     incidente: Incidente,
     onBack: () -> Unit,
+    onIrGestion: () -> Unit,
     onIrRevisionIa: (Long) -> Unit
 ) {
     Scaffold(
@@ -428,7 +503,10 @@ fun DetalleIncidenteScreen(
         }
     ) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Card(modifier = Modifier.fillMaxWidth()) {
@@ -448,9 +526,18 @@ fun DetalleIncidenteScreen(
                 }
             }
 
-            incidente.id?.let { id ->
+            if (incidente.id != null) {
                 Button(
-                    onClick = { onIrRevisionIa(id) },
+                    onClick = onIrGestion,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.AssignmentInd, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Asignar Recurso / Estado / Bitácora")
+                }
+
+                OutlinedButton(
+                    onClick = { onIrRevisionIa(incidente.id) },
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Default.AutoAwesome, contentDescription = null)
@@ -500,7 +587,12 @@ fun RecursosScreen(
             }
         }
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp)
+        ) {
             viewModel.error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 Spacer(Modifier.height(8.dp))
@@ -566,7 +658,9 @@ fun RecursosScreen(
                     tiposCatalogo.forEach { tipo ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth().clickable { tipoId = tipo.id }
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { tipoId = tipo.id }
                         ) {
                             RadioButton(selected = tipoId == tipo.id, onClick = { tipoId = tipo.id })
                             Text(tipo.nombre)
@@ -595,7 +689,7 @@ fun RecursosScreen(
     }
 }
 
-// 6. PUENTE DE NAVEGACIÓN PARA EL INTEGRANTE C (Actividad 11)
+// 6. PUENTE DE NAVEGACIÓN PARA EL INTEGRANTE C (Revisión Sugerencia IA)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RevisionIaBridgeScreen(incidenteId: Long, onBack: () -> Unit) {
@@ -612,15 +706,18 @@ fun RevisionIaBridgeScreen(incidenteId: Long, onBack: () -> Unit) {
         }
     ) { padding ->
         Column(
-            modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(48.dp))
             Spacer(Modifier.height(12.dp))
-            Text("Espacio conectado para módulo de IA (Integrante C)", fontWeight = FontWeight.Bold)
+            Text("Módulo de Sugerencia IA (Integrante C)", fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(8.dp))
-            Text("Incidente ID recibido: $incidenteId")
+            Text("Incidente ID: $incidenteId")
             Spacer(Modifier.height(16.dp))
             Button(onClick = onBack) { Text("Volver a Incidentes") }
         }

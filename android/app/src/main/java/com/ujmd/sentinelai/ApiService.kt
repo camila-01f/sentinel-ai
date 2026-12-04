@@ -7,6 +7,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 
 interface SentinelApi {
+    // Entrega 2
     @POST("api/auth/login")
     suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
 
@@ -30,6 +31,25 @@ interface SentinelApi {
 
     @DELETE("api/recursos/{id}")
     suspend fun eliminarRecurso(@Path("id") id: Long): Response<Unit>
+
+    // Entrega 3
+    @POST("api/asignaciones")
+    suspend fun asignarRecurso(@Body request: AsignacionRequest): Response<Unit>
+
+    @PATCH("api/incidentes/{id}/estado")
+    suspend fun cambiarEstadoIncidente(
+        @Path("id") id: Long,
+        @Body request: CambioEstadoRequest
+    ): Response<Unit>
+
+    @GET("api/incidentes/{id}/bitacora")
+    suspend fun getBitacora(@Path("id") id: Long): List<BitacoraItem>
+
+    @POST("api/incidentes/sincronizar")
+    suspend fun sincronizarIncidentes(@Body request: SyncRequest): Response<SyncResponse>
+
+    @GET("api/dashboard/indicadores")
+    suspend fun getIndicadores(): DashboardIndicadores
 }
 
 object RetrofitClient {

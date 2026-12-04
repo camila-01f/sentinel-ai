@@ -5,7 +5,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import java.io.IOException
 import java.util.UUID
 
 class LoginViewModel(
@@ -51,26 +54,65 @@ class LoginViewModel(
 }
 
 class IncidentesViewModel(
-    private val apiProvider: () -> SentinelApi
+    private val apiProvider: () -> SentinelApi,
+    private val offlineQueue: OfflineQueueStorage? = null
 ) : ViewModel() {
     var incidentes by mutableStateOf<List<Incidente>>(emptyList())
     var categorias by mutableStateOf<List<CatalogoItem>>(emptyList())
     var cargando by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
-    var mensajeExito by mutableStateOf<String?>(null)
+    var mensajeSync by mutableStateOf<String?>(null)
+
+    val pendientesOfflineFlow: Flow<Int> = offlineQueue?.pendientesCount ?: flowOf(0)
 
     fun cargarTodo() {
         viewModelScope.launch {
             cargando = true
             error = null
             try {
+                // Si volvió el internet y hay pendientes en Room, sincroniza primero
+                sincronizarPendientesInterno()
                 incidentes = apiProvider().getIncidentes()
-                categorias = try { apiProvider().getCategorias() } catch (_: Exception) { emptyList() }
+                categorias = try {
+                    apiProvider().getCategorias()
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            } catch (_: IOException) {
+                error = "Modo sin conexión: los nuevos reportes se guardarán en Room"
             } catch (e: Exception) {
                 error = "Error al cargar incidentes: ${e.localizedMessage}"
             } finally {
                 cargando = false
             }
+        }
+    }
+
+    fun sincronizarPendientes() {
+        viewModelScope.launch {
+            cargando = true
+            error = null
+            try {
+                sincronizarPendientesInterno()
+                incidentes = apiProvider().getIncidentes()
+            } catch (_: IOException) {
+                error = "Aún no hay conexión con el servidor para sincronizar"
+            } finally {
+                cargando = false
+            }
+        }
+    }
+
+    private suspend fun sincronizarPendientesInterno() {
+        val queue = offlineQueue ?: return
+        val pendientes = queue.obtenerPendientes()
+        if (pendientes.isEmpty()) return
+
+        val res = apiProvider().sincronizarIncidentes(SyncRequest(pendientes))
+        if (res.isSuccessful) {
+            queue.marcarSincronizados(pendientes.map { it.uuid })
+            val procesados = res.body()?.procesados ?: pendientes.size
+            mensajeSync = "Sincronizados $procesados incidente(s) pendientes sin duplicados"
         }
     }
 
@@ -81,7 +123,7 @@ class IncidentesViewModel(
         longitud: Double,
         referencia: String,
         categoriaId: Long?,
-        onCreated: (Long?) -> Unit
+        onCreated: (Long?, Boolean) -> Unit
     ) {
         if (descripcion.trim().length < 10) {
             error = "La descripción debe tener al menos 10 caracteres (HU-02)"
@@ -90,26 +132,36 @@ class IncidentesViewModel(
         viewModelScope.launch {
             cargando = true
             error = null
+            val req = IncidenteRequest(
+                uuid = UUID.randomUUID().toString(),
+                descripcion = descripcion.trim(),
+                origen = origen,
+                latitud = latitud,
+                longitud = longitud,
+                referencia = referencia.trim(),
+                categoriaId = categoriaId
+            )
             try {
-                val req = IncidenteRequest(
-                    uuid = UUID.randomUUID().toString(),
-                    descripcion = descripcion.trim(),
-                    origen = origen,
-                    latitud = latitud,
-                    longitud = longitud,
-                    referencia = referencia.trim(),
-                    categoriaId = categoriaId
-                )
                 val res = apiProvider().crearIncidente(req)
                 if (res.isSuccessful) {
-                    mensajeExito = "Incidente registrado correctamente"
+                    mensajeSync = "Incidente registrado en el servidor"
                     cargarTodo()
-                    onCreated(res.body()?.id)
+                    onCreated(res.body()?.id, false)
                 } else {
                     error = "Error al guardar incidente (${res.code()})"
                 }
+            } catch (_: IOException) {
+                // Respaldo offline automático con Room + WorkManager
+                if (offlineQueue != null) {
+                    offlineQueue.guardarPendiente(req)
+                    offlineQueue.programarSyncBackground()
+                    mensajeSync = "Sin internet: incidente guardado en Room y programado con WorkManager"
+                    onCreated(null, true)
+                } else {
+                    error = "Sin conexión a internet"
+                }
             } catch (e: Exception) {
-                error = "Fallo de red: ${e.localizedMessage}"
+                error = "Fallo inesperado: ${e.localizedMessage}"
             } finally {
                 cargando = false
             }
