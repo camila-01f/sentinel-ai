@@ -38,7 +38,7 @@ public class AsistenteService {
                 pregunta.toLowerCase(Locale.ROOT),
                 Normalizer.Form.NFD)
             .replaceAll("\\p{M}", "")
-            .trim();
+            .replaceAll("[\u00BF?\u00A1!.]", " ").replaceAll("\\s+", " ").trim();
 
         if (p.contains(" no ") || p.contains("excepto")
                 || p.contains("ayer") || p.contains("hoy")
@@ -47,9 +47,7 @@ public class AsistenteService {
             return noSoportada(pregunta);
         }
 
-        if (p.contains("critic") &&
-                (p.contains("abiert") || p.contains("activ")
-                || p.contains("pendient"))) {
+        if (p.matches("cuantos incidentes criticos (hay|estan) abiertos|cuantos incidentes criticos abiertos hay|incidentes criticos abiertos")) {
 
             return contar(pregunta, "CRITICOS_ABIERTOS",
                 "Incidentes criticos abiertos",
@@ -62,8 +60,7 @@ public class AsistenteService {
                 """);
         }
 
-        if (p.contains("recurso") &&
-                p.contains("disponible")) {
+        if (p.matches("cuantos recursos (hay|estan) disponibles|cuantos recursos disponibles hay|recursos disponibles")) {
 
             return contar(pregunta, "RECURSOS_DISPONIBLES",
                 "Recursos disponibles",
@@ -73,7 +70,7 @@ public class AsistenteService {
                 """);
         }
 
-        if (p.contains("por categoria")) {
+        if (p.matches("cuantos incidentes hay por categoria|incidentes por categoria|distribucion de incidentes por categoria")) {
             return agrupar(pregunta, "POR_CATEGORIA",
                 "Distribucion de incidentes por categoria",
                 """
@@ -86,7 +83,7 @@ public class AsistenteService {
                 """);
         }
 
-        if (p.contains("por prioridad")) {
+        if (p.matches("cuantos incidentes hay por prioridad|incidentes por prioridad|distribucion de incidentes por prioridad")) {
             return agrupar(pregunta, "POR_PRIORIDAD",
                 "Distribucion de incidentes por prioridad",
                 """
@@ -99,7 +96,7 @@ public class AsistenteService {
                 """);
         }
 
-        if (p.contains("resuelt")) {
+        if (p.matches("cuantos incidentes (hay|estan) resueltos|cuantos incidentes resueltos hay|incidentes resueltos")) {
             return contar(pregunta, "RESUELTOS",
                 "Incidentes en estado Resuelto",
                 """
@@ -109,8 +106,7 @@ public class AsistenteService {
                 """);
         }
 
-        if (p.contains("pendient") &&
-                p.contains("atencion")) {
+        if (p.matches("cuantos incidentes (hay|estan) pendientes de atencion|incidentes pendientes de atencion")) {
 
             return contar(pregunta, "PENDIENTES_ATENCION",
                 "Incidentes reportados o asignados",
@@ -121,8 +117,7 @@ public class AsistenteService {
                 """);
         }
 
-        if (p.contains("incidente") &&
-                (p.contains("abiert") || p.contains("activ"))) {
+        if (p.matches("cuantos incidentes (hay|estan) (abiertos|activos)|cuantos incidentes abiertos hay|incidentes abiertos|incidentes activos")) {
 
             return contar(pregunta, "ABIERTOS",
                 "Incidentes abiertos",
@@ -133,7 +128,7 @@ public class AsistenteService {
                 """);
         }
 
-        if (p.matches(".*(cuantos incidentes hay|total de incidentes)[? .]*")) {
+        if (p.matches("cuantos incidentes hay|total de incidentes|cuantos incidentes hay registrados")) {
             return contar(pregunta, "TOTAL_INCIDENTES",
                 "Total de incidentes registrados",
                 "SELECT COUNT(*) FROM incidentes");

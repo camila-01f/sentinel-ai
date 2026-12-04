@@ -119,21 +119,23 @@ public class SugerenciaIaService {
         if (usuarios.isEmpty()) {
             throw new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
-                "Supervisor no encontrado o inactivo"
+                "Usuario no encontrado o inactivo"
             );
         }
 
-        if (!"SUPERVISOR".equals(usuarios.get(0).get("rol"))) {
+        String rol = (String) usuarios.get(0).get("rol");
+
+        if (!"SUPERVISOR".equals(rol) && !"AGENTE".equals(rol)) {
             throw new ResponseStatusException(
                 HttpStatus.FORBIDDEN,
-                "Solo un supervisor puede validar sugerencias"
+                "Rol no autorizado"
             );
         }
 
         // 2. Bloquear la sugerencia y su incidente.
         List<Map<String, Object>> filas = jdbc.queryForList("""
             SELECT s.*,
-                   i.estado_id AS estado_incidente
+                   i.estado_id AS estado_incidente, i.reportado_por AS propietario
             FROM sugerencias_ia s
             JOIN incidentes i ON i.id = s.incidente_id
             WHERE s.id = ?
@@ -148,6 +150,15 @@ public class SugerenciaIaService {
         }
 
         Map<String, Object> original = filas.get(0);
+
+        long propietario = ((Number) original.get("propietario")).longValue();
+
+        if ("AGENTE".equals(rol) && propietario != usuarioId.longValue()) {
+            throw new ResponseStatusException(
+                HttpStatus.FORBIDDEN,
+                "Solo puedes validar tus propios incidentes"
+            );
+        }
 
         if (original.get("aceptada") != null) {
             throw new ResponseStatusException(
@@ -212,10 +223,10 @@ public class SugerenciaIaService {
         String comentario;
 
         if (r.aceptada()) {
-            comentario = "Supervisor aceptó la sugerencia IA #" + id
+            comentario = rol + " aceptó la sugerencia IA #" + id
                 + ". Categoría y prioridad confirmadas.";
         } else {
-            comentario = "Supervisor rechazó la sugerencia IA #" + id
+            comentario = rol + " rechazó la sugerencia IA #" + id
                 + ". Clasificación corregida. Categoría: "
                 + r.categoriaId() + ", prioridad: "
                 + r.prioridadId() + ".";

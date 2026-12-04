@@ -40,7 +40,8 @@ class AsistenteServiceTest {
         "Cuantos incidentes estan resueltos, RESUELTOS",
         "Cuantos incidentes estan pendientes de atencion, PENDIENTES_ATENCION",
         "Cuantos incidentes hay abiertos, ABIERTOS",
-        "Cuantos incidentes hay, TOTAL_INCIDENTES"
+        "Cuantos incidentes hay, TOTAL_INCIDENTES",
+        "\u00BFCu\u00E1ntos incidentes cr\u00EDticos hay abiertos?, CRITICOS_ABIERTOS"
     })
     void respondeConteos(String pregunta, String intencion) {
         when(jdbc.queryForObject(anyString(), eq(Long.class)))
@@ -80,7 +81,13 @@ class AsistenteServiceTest {
         "Cual es el clima",
         "Cuantos incidentes hubo ayer",
         "DROP TABLE incidentes",
-        "Cuantos incidentes hay hoy"
+        "Cuantos incidentes hay hoy",
+        "Cuantos incidentes criticos de incendio hay abiertos",
+        "Cuantos recursos no disponibles hay",
+        "Cuantos incidentes abiertos hay por categoria",
+        "No quiero incidentes resueltos",
+        "Cuantas ambulancias hay entre los recursos disponibles",
+        "Cuantos incidentes resueltos hay por prioridad"
     })
     void rechazaConsultasNoSoportadas(String pregunta) {
         var resultado = servicio.consultar(pregunta, supervisor);

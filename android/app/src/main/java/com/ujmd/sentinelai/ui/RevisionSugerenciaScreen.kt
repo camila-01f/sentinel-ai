@@ -187,7 +187,8 @@ fun RevisionSugerenciaRoute(
     fun mensajeError(e: Exception): String {
         return when ((e as? HttpException)?.code()) {
             400 -> "Datos inválidos. Revisa la clasificación."
-            403 -> "Solo un supervisor puede validar."
+            401 -> "Tu sesion ha expirado. Inicia sesion nuevamente."
+            403 -> "No tienes permiso para operar sobre este incidente."
             404 -> "No se encontró el recurso solicitado."
             409 -> "La sugerencia ya fue validada. Consulta nuevamente."
             else -> "No se pudo completar la operación. Verifica la conexión."
