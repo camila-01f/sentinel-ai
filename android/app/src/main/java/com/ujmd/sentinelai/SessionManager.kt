@@ -42,3 +42,20 @@ class SessionManager(context: Context) : TokenStorage {
         prefs.edit().clear().putString("base_url", urlActual).apply()
     }
 }
+
+
+fun TokenStorage.propietarioOffline(): String {
+    return try {
+        val token = getToken() ?: return ""
+        val payload = token.split(".")[1]
+        val bytes = android.util.Base64.decode(
+            payload,
+            android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP
+        )
+        val json = org.json.JSONObject(String(bytes, Charsets.UTF_8))
+        val id = json.getLong("id")
+        if (id > 0) "${getBaseUrl()}|$id" else ""
+    } catch (_: Exception) {
+        ""
+    }
+}

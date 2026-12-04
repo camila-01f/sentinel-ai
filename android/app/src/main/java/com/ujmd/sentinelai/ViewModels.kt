@@ -108,12 +108,22 @@ class IncidentesViewModel(
         val pendientes = queue.obtenerPendientes()
         if (pendientes.isEmpty()) return
 
-        val res = apiProvider().sincronizarIncidentes(SyncRequest(pendientes))
-        if (res.isSuccessful) {
-            queue.marcarSincronizados(pendientes.map { it.uuid })
-            val procesados = res.body()?.procesados ?: pendientes.size
-            mensajeSync = "Sincronizados $procesados incidente(s) pendientes sin duplicados"
+        var totalConfirmados = 0
+
+        for (lote in pendientes.chunked(1)) {
+            val res = apiProvider().sincronizarIncidentes(SyncRequest(lote))
+
+            if (res.isSuccessful) {
+                val confirmados = res.body()
+                    ?.uuidsConfirmados(lote.map { it.uuid })
+                    .orEmpty()
+
+                queue.marcarSincronizados(confirmados)
+                totalConfirmados += confirmados.size
+            }
         }
+
+        mensajeSync = "Sincronizados $totalConfirmados de ${pendientes.size}. Los restantes siguen pendientes."
     }
 
     fun registrarIncidente(

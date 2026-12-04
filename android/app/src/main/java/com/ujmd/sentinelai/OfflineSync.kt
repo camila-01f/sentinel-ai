@@ -23,6 +23,8 @@ data class IncidentePendienteEntity(
     val longitud: Double,
     val referencia: String,
     val categoriaId: Long?,
+    @ColumnInfo(defaultValue = "''")
+    val propietario: String = "",
     val estadoSync: String = "PENDIENTE",
     val creadoEn: Long = System.currentTimeMillis()
 )
@@ -32,17 +34,17 @@ interface IncidentePendienteDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertar(item: IncidentePendienteEntity)
 
-    @Query("SELECT * FROM incidentes_pendientes WHERE estadoSync = 'PENDIENTE' ORDER BY creadoEn ASC")
-    suspend fun obtenerPendientes(): List<IncidentePendienteEntity>
+    @Query("SELECT * FROM incidentes_pendientes WHERE estadoSync = 'PENDIENTE' AND propietario = :propietario AND propietario != '' ORDER BY creadoEn ASC")
+    suspend fun obtenerPendientes(propietario: String): List<IncidentePendienteEntity>
 
-    @Query("SELECT COUNT(*) FROM incidentes_pendientes WHERE estadoSync = 'PENDIENTE'")
-    fun contarPendientesFlow(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM incidentes_pendientes WHERE estadoSync = 'PENDIENTE' AND propietario = :propietario AND propietario != ''")
+    fun contarPendientesFlow(propietario: String): Flow<Int>
 
     @Query("UPDATE incidentes_pendientes SET estadoSync = 'SINCRONIZADO' WHERE uuid IN (:uuids)")
     suspend fun marcarSincronizados(uuids: List<String>)
 }
 
-@Database(entities = [IncidentePendienteEntity::class], version = 1, exportSchema = false)
+@Database(entities = [IncidentePendienteEntity::class], version = 2, exportSchema = false)
 abstract class SentinelLocalDatabase : RoomDatabase() {
     abstract fun pendienteDao(): IncidentePendienteDao
 
@@ -56,6 +58,12 @@ abstract class SentinelLocalDatabase : RoomDatabase() {
                     context.applicationContext,
                     SentinelLocalDatabase::class.java,
                     "sentinel_local.db"
+                ).addMigrations(
+                    object : androidx.room.migration.Migration(1, 2) {
+                        override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                            db.execSQL("ALTER TABLE incidentes_pendientes ADD COLUMN propietario TEXT NOT NULL DEFAULT ''")
+                        }
+                    }
                 ).build().also { INSTANCE = it }
             }
         }
@@ -65,9 +73,14 @@ abstract class SentinelLocalDatabase : RoomDatabase() {
 class RoomOfflineQueueStorage(private val context: Context) : OfflineQueueStorage {
     private val dao = SentinelLocalDatabase.getInstance(context).pendienteDao()
 
-    override val pendientesCount: Flow<Int> = dao.contarPendientesFlow()
+    private fun propietario() = SessionManager(context).propietarioOffline()
+
+    override val pendientesCount: Flow<Int>
+        get() = dao.contarPendientesFlow(propietario())
 
     override suspend fun guardarPendiente(req: IncidenteRequest) {
+        val propietarioActual = propietario()
+        check(propietarioActual.isNotBlank()) { "Sesion requerida para guardar offline" }
         dao.insertar(
             IncidentePendienteEntity(
                 uuid = req.uuid,
@@ -76,13 +89,14 @@ class RoomOfflineQueueStorage(private val context: Context) : OfflineQueueStorag
                 latitud = req.latitud,
                 longitud = req.longitud,
                 referencia = req.referencia,
-                categoriaId = req.categoriaId
+                categoriaId = req.categoriaId,
+                propietario = propietarioActual
             )
         )
     }
 
     override suspend fun obtenerPendientes(): List<IncidenteRequest> {
-        return dao.obtenerPendientes().map {
+        return dao.obtenerPendientes(propietario()).map {
             IncidenteRequest(
                 uuid = it.uuid,
                 descripcion = it.descripcion,
@@ -112,7 +126,10 @@ class SyncIncidentesWorker(
     override suspend fun doWork(): Result {
         val db = SentinelLocalDatabase.getInstance(applicationContext)
         val dao = db.pendienteDao()
-        val pendientes = dao.obtenerPendientes()
+        val sesion = SessionManager(applicationContext)
+        val propietarioActual = sesion.propietarioOffline()
+        if (propietarioActual.isBlank()) return Result.retry()
+        val pendientes = dao.obtenerPendientes(propietarioActual).take(1)
 
         if (pendientes.isEmpty()) return Result.success()
 
@@ -134,7 +151,17 @@ class SyncIncidentesWorker(
         return try {
             val response = api.sincronizarIncidentes(SyncRequest(payload))
             if (response.isSuccessful) {
-                dao.marcarSincronizados(pendientes.map { it.uuid })
+                val confirmados = response.body()
+                    ?.uuidsConfirmados(pendientes.map { it.uuid })
+                    .orEmpty()
+
+                if (confirmados.isNotEmpty()) {
+                    dao.marcarSincronizados(confirmados)
+                }
+
+                if (dao.obtenerPendientes(propietarioActual).isNotEmpty()) {
+                    return Result.retry()
+                }
                 Result.success()
             } else {
                 Result.retry()
