@@ -116,6 +116,38 @@ class SentinelViewModelTest {
     }
 
     private open class DummyApi : SentinelApi {
+
+        override suspend fun obtenerPorIncidente(
+            incidenteId: Long
+        ): com.ujmd.sentinelai.data.SugerenciaIaResponse =
+            error("IA no utilizada en esta prueba")
+
+        override suspend fun guardar(
+            request: com.ujmd.sentinelai.data.SugerenciaIaRequest
+        ): com.ujmd.sentinelai.data.SugerenciaIaResponse =
+            error("IA no utilizada en esta prueba")
+
+        override suspend fun consultar(
+            id: Long
+        ): com.ujmd.sentinelai.data.SugerenciaIaResponse =
+            error("IA no utilizada en esta prueba")
+
+        override suspend fun validar(
+            id: Long,
+            request: com.ujmd.sentinelai.data.ValidacionIaRequest
+        ): com.ujmd.sentinelai.data.SugerenciaIaResponse =
+            error("IA no utilizada en esta prueba")
+
+        override suspend fun clasificar(
+            request: com.ujmd.sentinelai.data.ClasificacionRequest
+        ): com.ujmd.sentinelai.data.ClasificacionResponse =
+            error("IA no utilizada en esta prueba")
+
+        override suspend fun consultarAsistente(
+            request: com.ujmd.sentinelai.data.AsistenteRequest
+        ): com.ujmd.sentinelai.data.AsistenteResponse =
+            error("IA no utilizada en esta prueba")
+
         override suspend fun login(request: LoginRequest) = throw NotImplementedError()
         override suspend fun getCategorias() = emptyList<CatalogoItem>()
         override suspend fun getIncidentes() = emptyList<Incidente>()

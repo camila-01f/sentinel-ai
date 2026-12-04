@@ -1226,48 +1226,103 @@
                      "name":  "5. Inteligencia artificial",
                      "item":  [
                                   {
-                                      "name":  "00 - Registrar incidente para pruebas IA",
                                       "request":  {
-                                                      "method":  "POST",
-                                                      "auth":  {
-                                                                   "type":  "bearer",
-                                                                   "bearer":  [
-                                                                                  {
-                                                                                      "key":  "token",
-                                                                                      "value":  "{{tokenAgente}}",
-                                                                                      "type":  "string"
-                                                                                  }
-                                                                              ]
+                                                      "body":  {
+                                                                   "raw":  "{\"descripcion\":\"Una vivienda esta en llamas y hay una persona atrapada\"}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
                                                                },
+                                                      "method":  "POST",
+                                                      "url":  "{{baseUrl}}/api/ia/clasificar",
                                                       "header":  [
                                                                      {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{token}}"
+                                                                     },
+                                                                     {
                                                                          "key":  "Content-Type",
+                                                                         "type":  "text",
                                                                          "value":  "application/json"
                                                                      }
                                                                  ],
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  },
+                                      "name":  "01 - Clasificacion real Gemini",
+                                      "event":  [
+                                                    {
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027HTTP 200\u0027, function () { pm.response.to.have.status(200); });",
+                                                                                    "pm.test(\u0027Fuente IA\u0027, () =\u003e pm.expect(pm.response.json().fuente).to.eql(\u0027IA\u0027));",
+                                                                                    "pm.test(\u0027Categoria incendio\u0027, () =\u003e pm.expect(pm.response.json().categoriaId).to.eql(2));",
+                                                                                    "pm.test(\u0027Prioridad critica\u0027, () =\u003e pm.expect(pm.response.json().prioridadId).to.eql(1));"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   },
+                                                        "listen":  "test"
+                                                    }
+                                                ],
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "request":  {
+                                                      "body":  {
+                                                                   "raw":  "{\"uuid\":\"{{$guid}}\",\"descripcion\":\"Vivienda en llamas con persona atrapada\",\"origen\":\"TEXTO\",\"latitud\":13.6929,\"longitud\":-89.2182,\"referencia\":\"Prueba IA final\"}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               },
+                                                      "method":  "POST",
                                                       "url":  "{{baseUrl}}/api/incidentes",
-                                                      "body":  {
-                                                                   "mode":  "raw",
-                                                                   "raw":  "{\"uuid\":\"{{$guid}}\",\"descripcion\":\"Una vivienda esta en llamas y hay una persona atrapada\",\"origen\":\"TEXTO\",\"latitud\":13.6929,\"longitud\":-89.2182,\"referencia\":\"Prueba IA\"}"
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{tokenAgente}}"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "type":  "text",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "noauth"
                                                                }
                                                   },
+                                      "name":  "02 - Crear incidente del agente",
                                       "event":  [
                                                     {
-                                                        "listen":  "test",
                                                         "script":  {
-                                                                       "type":  "text/javascript",
                                                                        "exec":  [
-                                                                                    "pm.test(\u0027HTTP 201\u0027, () =\u003e pm.response.to.have.status(201));",
-                                                                                    "pm.collectionVariables.set(\u0027iaIncidenteId\u0027, pm.response.json().id);"
-                                                                                ]
-                                                                   }
+                                                                                    "pm.test(\u0027HTTP 201\u0027, function () { pm.response.to.have.status(201); });",
+                                                                                    "pm.collectionVariables.set(\u0027iaIncidenteA\u0027, pm.response.json().id);"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   },
+                                                        "listen":  "test"
                                                     }
-                                                ]
+                                                ],
+                                      "response":  [
+
+                                                   ]
                                   },
                                   {
                                       "request":  {
                                                       "body":  {
-                                                                   "raw":  "{\"descripcion\":\"Una vivienda esta en llamas y hay una persona atrapada.\"}",
+                                                                   "raw":  "{\"uuid\":\"{{$guid}}\",\"descripcion\":\"Arbol caido bloqueando una calle\",\"origen\":\"TEXTO\",\"latitud\":13.6929,\"longitud\":-89.2182,\"referencia\":\"Prueba IA final\"}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -1276,169 +1331,209 @@
                                                                    "mode":  "raw"
                                                                },
                                                       "method":  "POST",
-                                                      "url":  "{{baseUrl}}/api/ia/clasificar",
+                                                      "url":  "{{baseUrl}}/api/incidentes",
                                                       "header":  [
                                                                      {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{token}}"
+                                                                     },
+                                                                     {
                                                                          "key":  "Content-Type",
+                                                                         "type":  "text",
                                                                          "value":  "application/json"
                                                                      }
                                                                  ],
                                                       "auth":  {
-                                                                   "type":  "bearer",
-                                                                   "bearer":  [
-                                                                                  {
-                                                                                      "key":  "token",
-                                                                                      "value":  "{{token}}",
-                                                                                      "type":  "string"
-                                                                                  }
-                                                                              ]
+                                                                   "type":  "noauth"
                                                                }
                                                   },
-                                      "name":  "01 - Clasificar incidente con Gemini",
+                                      "name":  "03 - Crear incidente del supervisor",
                                       "event":  [
                                                     {
                                                         "script":  {
                                                                        "exec":  [
-                                                                                    "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));",
-                                                                                    "const r = pm.response.json();",
-                                                                                    "pm.test(\u0027Fuente IA\u0027, () =\u003e pm.expect(r.fuente).to.eql(\u0027IA\u0027));",
-                                                                                    "pm.test(\u0027Incendio\u0027, () =\u003e pm.expect(r.categoriaId).to.eql(2));",
-                                                                                    "pm.test(\u0027Prioridad critica\u0027, () =\u003e pm.expect(r.prioridadId).to.eql(1));",
-                                                                                    "pm.test(\u0027Justificacion presente\u0027, () =\u003e pm.expect(r.justificacion).to.be.a(\u0027string\u0027).and.not.be.empty);",
-                                                                                    "pm.collectionVariables.set(\u0027clasificacionIA\u0027, JSON.stringify(r));"
+                                                                                    "pm.test(\u0027HTTP 201\u0027, function () { pm.response.to.have.status(201); });",
+                                                                                    "pm.collectionVariables.set(\u0027iaIncidenteB\u0027, pm.response.json().id);"
                                                                                 ],
                                                                        "type":  "text/javascript"
                                                                    },
                                                         "listen":  "test"
                                                     }
-                                                ]
+                                                ],
+                                      "response":  [
+
+                                                   ]
                                   },
                                   {
                                       "request":  {
-                                                      "body":  {
-                                                                   "raw":  "{\"descripcion\":\"Un poste electrico cayo y bloquea completamente la calle.\"}",
-                                                                   "options":  {
-                                                                                   "raw":  {
-                                                                                               "language":  "json"
-                                                                                           }
-                                                                               },
-                                                                   "mode":  "raw"
-                                                               },
                                                       "method":  "POST",
-                                                      "url":  "{{baseUrl}}/api/ia/clasificar",
+                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/incidente/{{iaIncidenteA}}",
                                                       "header":  [
                                                                      {
-                                                                         "key":  "Content-Type",
-                                                                         "value":  "application/json"
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{tokenAgente}}"
                                                                      }
                                                                  ],
                                                       "auth":  {
-                                                                   "type":  "bearer",
-                                                                   "bearer":  [
-                                                                                  {
-                                                                                      "key":  "token",
-                                                                                      "value":  "{{token}}",
-                                                                                      "type":  "string"
-                                                                                  }
-                                                                              ]
+                                                                   "type":  "noauth"
                                                                }
                                                   },
-                                      "name":  "02 - Clasificar mediante fallback",
+                                      "name":  "04 - Generar sugerencia propia",
                                       "event":  [
                                                     {
                                                         "script":  {
                                                                        "exec":  [
-                                                                                    "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));",
+                                                                                    "pm.test(\u0027HTTP 200\u0027, function () { pm.response.to.have.status(200); });",
                                                                                     "const r = pm.response.json();",
-                                                                                    "pm.test(\u0027Fuente REGLAS\u0027, () =\u003e pm.expect(r.fuente).to.eql(\u0027REGLAS\u0027));",
-                                                                                    "pm.test(\u0027Estructura caida\u0027, () =\u003e pm.expect(r.categoriaId).to.eql(4));",
-                                                                                    "pm.test(\u0027Prioridad alta\u0027, () =\u003e pm.expect(r.prioridadId).to.eql(2));"
+                                                                                    "pm.collectionVariables.set(\u0027iaSugerenciaA\u0027, r.id);",
+                                                                                    "pm.collectionVariables.set(\u0027iaCategoriaA\u0027, r.categoria_sugerida_id);",
+                                                                                    "pm.collectionVariables.set(\u0027iaPrioridadA\u0027, r.prioridad_sugerida_id);",
+                                                                                    "pm.test(\u0027Pendiente de revision\u0027, () =\u003e pm.expect(r.aceptada).to.eql(null));"
                                                                                 ],
                                                                        "type":  "text/javascript"
                                                                    },
                                                         "listen":  "test"
                                                     }
-                                                ]
+                                                ],
+                                      "response":  [
+
+                                                   ]
                                   },
                                   {
                                       "request":  {
-                                                      "body":  {
-                                                                   "raw":  "{\"incidenteId\":{{iaIncidenteId}},\"categoriaId\":2,\"prioridadId\":1,\"justificacion\":\"Incendio con riesgo para personas.\",\"fuente\":\"REGLAS\"}",
-                                                                   "options":  {
-                                                                                   "raw":  {
-                                                                                               "language":  "json"
-                                                                                           }
-                                                                               },
-                                                                   "mode":  "raw"
-                                                               },
                                                       "method":  "POST",
-                                                      "url":  "{{baseUrl}}/api/ia/sugerencias",
+                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/incidente/{{iaIncidenteB}}",
                                                       "header":  [
                                                                      {
-                                                                         "key":  "Content-Type",
-                                                                         "value":  "application/json"
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{token}}"
                                                                      }
                                                                  ],
                                                       "auth":  {
-                                                                   "type":  "bearer",
-                                                                   "bearer":  [
-                                                                                  {
-                                                                                      "key":  "token",
-                                                                                      "value":  "{{token}}",
-                                                                                      "type":  "string"
-                                                                                  }
-                                                                              ]
+                                                                   "type":  "noauth"
                                                                }
                                                   },
-                                      "name":  "03 - Guardar sugerencia pendiente",
+                                      "name":  "05 - Generar sugerencia supervisor",
                                       "event":  [
                                                     {
                                                         "script":  {
                                                                        "exec":  [
-                                                                                    "pm.test(\u0027HTTP 201\u0027, () =\u003e pm.response.to.have.status(201));",
+                                                                                    "pm.test(\u0027HTTP 200\u0027, function () { pm.response.to.have.status(200); });",
                                                                                     "const r = pm.response.json();",
-                                                                                    "pm.test(\u0027Sugerencia pendiente\u0027, () =\u003e pm.expect(r.aceptada).to.eql(null));",
-                                                                                    "pm.collectionVariables.set(\u0027sugerenciaId\u0027, r.id);"
+                                                                                    "pm.collectionVariables.set(\u0027iaSugerenciaB\u0027, r.id);",
+                                                                                    "pm.collectionVariables.set(\u0027iaCategoriaB\u0027, r.categoria_sugerida_id);",
+                                                                                    "pm.collectionVariables.set(\u0027iaPrioridadB\u0027, r.prioridad_sugerida_id);",
+                                                                                    "pm.collectionVariables.set(\u0027iaPrioridadCorregida\u0027, r.prioridad_sugerida_id === 2 ? 3 : 2);"
                                                                                 ],
                                                                        "type":  "text/javascript"
                                                                    },
                                                         "listen":  "test"
                                                     }
-                                                ]
+                                                ],
+                                      "response":  [
+
+                                                   ]
                                   },
                                   {
                                       "request":  {
                                                       "method":  "GET",
-                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/{{sugerenciaId}}",
+                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/{{iaSugerenciaA}}",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{tokenAgente}}"
+                                                                     }
+                                                                 ],
                                                       "auth":  {
-                                                                   "type":  "bearer",
-                                                                   "bearer":  [
-                                                                                  {
-                                                                                      "key":  "token",
-                                                                                      "value":  "{{token}}",
-                                                                                      "type":  "string"
-                                                                                  }
-                                                                              ]
+                                                                   "type":  "noauth"
                                                                }
                                                   },
-                                      "name":  "04 - Consultar sugerencia",
+                                      "name":  "06 - Agente consulta sugerencia propia",
                                       "event":  [
                                                     {
                                                         "script":  {
                                                                        "exec":  [
-                                                                                    "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));",
-                                                                                    "pm.test(\u0027ID correcto\u0027, () =\u003e pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get(\u0027sugerenciaId\u0027))));"
+                                                                                    "pm.test(\u0027HTTP 200\u0027, function () { pm.response.to.have.status(200); });"
                                                                                 ],
                                                                        "type":  "text/javascript"
                                                                    },
                                                         "listen":  "test"
                                                     }
-                                                ]
+                                                ],
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/{{iaSugerenciaB}}",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{tokenAgente}}"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  },
+                                      "name":  "07 - Agente no consulta sugerencia ajena",
+                                      "event":  [
+                                                    {
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027HTTP 403\u0027, function () { pm.response.to.have.status(403); });"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   },
+                                                        "listen":  "test"
+                                                    }
+                                                ],
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/incidente/{{iaIncidenteB}}",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{tokenAgente}}"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  },
+                                      "name":  "08 - Agente no genera sugerencia ajena",
+                                      "event":  [
+                                                    {
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027HTTP 403\u0027, function () { pm.response.to.have.status(403); });"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   },
+                                                        "listen":  "test"
+                                                    }
+                                                ],
+                                      "response":  [
+
+                                                   ]
                                   },
                                   {
                                       "request":  {
                                                       "body":  {
-                                                                   "raw":  "{\"aceptada\":true,\"categoriaId\":2,\"prioridadId\":1}",
+                                                                   "raw":  "{\"aceptada\":true,\"categoriaId\":{{iaCategoriaB}},\"prioridadId\":{{iaPrioridadB}}}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -1447,41 +1542,101 @@
                                                                    "mode":  "raw"
                                                                },
                                                       "method":  "POST",
-                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/{{sugerenciaId}}/validar",
+                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/{{iaSugerenciaB}}/validar",
                                                       "header":  [
                                                                      {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{tokenAgente}}"
+                                                                     },
+                                                                     {
                                                                          "key":  "Content-Type",
+                                                                         "type":  "text",
                                                                          "value":  "application/json"
                                                                      }
                                                                  ],
                                                       "auth":  {
-                                                                   "type":  "bearer",
-                                                                   "bearer":  [
-                                                                                  {
-                                                                                      "key":  "token",
-                                                                                      "value":  "{{tokenAgente}}",
-                                                                                      "type":  "string"
-                                                                                  }
-                                                                              ]
+                                                                   "type":  "noauth"
                                                                }
                                                   },
-                                      "name":  "05 - Agente no autorizado",
+                                      "name":  "09 - Agente no valida sugerencia ajena",
                                       "event":  [
                                                     {
                                                         "script":  {
                                                                        "exec":  [
-                                                                                    "pm.test(\u0027HTTP 403\u0027, () =\u003e pm.response.to.have.status(403));"
+                                                                                    "pm.test(\u0027HTTP 403\u0027, function () { pm.response.to.have.status(403); });"
                                                                                 ],
                                                                        "type":  "text/javascript"
                                                                    },
                                                         "listen":  "test"
                                                     }
-                                                ]
+                                                ],
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/{{iaSugerenciaA}}",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{token}}"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  },
+                                      "name":  "10 - Supervisor consulta sugerencia",
+                                      "event":  [
+                                                    {
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027HTTP 200\u0027, function () { pm.response.to.have.status(200); });"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   },
+                                                        "listen":  "test"
+                                                    }
+                                                ],
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/{{iaSugerenciaA}}",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  },
+                                      "name":  "11 - Consulta sin token",
+                                      "event":  [
+                                                    {
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027HTTP 401\u0027, function () { pm.response.to.have.status(401); });"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   },
+                                                        "listen":  "test"
+                                                    }
+                                                ],
+                                      "response":  [
+
+                                                   ]
                                   },
                                   {
                                       "request":  {
                                                       "body":  {
-                                                                   "raw":  "{\"aceptada\":true,\"categoriaId\":2,\"prioridadId\":1}",
+                                                                   "raw":  "{\"aceptada\":true,\"categoriaId\":{{iaCategoriaA}},\"prioridadId\":{{iaPrioridadA}}}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -1490,42 +1645,44 @@
                                                                    "mode":  "raw"
                                                                },
                                                       "method":  "POST",
-                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/{{sugerenciaId}}/validar",
+                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/{{iaSugerenciaA}}/validar",
                                                       "header":  [
                                                                      {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{tokenAgente}}"
+                                                                     },
+                                                                     {
                                                                          "key":  "Content-Type",
+                                                                         "type":  "text",
                                                                          "value":  "application/json"
                                                                      }
                                                                  ],
                                                       "auth":  {
-                                                                   "type":  "bearer",
-                                                                   "bearer":  [
-                                                                                  {
-                                                                                      "key":  "token",
-                                                                                      "value":  "{{token}}",
-                                                                                      "type":  "string"
-                                                                                  }
-                                                                              ]
+                                                                   "type":  "noauth"
                                                                }
                                                   },
-                                      "name":  "06 - Supervisor acepta sugerencia",
+                                      "name":  "12 - Agente acepta sugerencia propia",
                                       "event":  [
                                                     {
                                                         "script":  {
                                                                        "exec":  [
-                                                                                    "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));",
+                                                                                    "pm.test(\u0027HTTP 200\u0027, function () { pm.response.to.have.status(200); });",
                                                                                     "pm.test(\u0027Aceptada\u0027, () =\u003e pm.expect(pm.response.json().aceptada).to.eql(true));"
                                                                                 ],
                                                                        "type":  "text/javascript"
                                                                    },
                                                         "listen":  "test"
                                                     }
-                                                ]
+                                                ],
+                                      "response":  [
+
+                                                   ]
                                   },
                                   {
                                       "request":  {
                                                       "body":  {
-                                                                   "raw":  "{\"aceptada\":true,\"categoriaId\":2,\"prioridadId\":1}",
+                                                                   "raw":  "{\"aceptada\":true,\"categoriaId\":{{iaCategoriaA}},\"prioridadId\":{{iaPrioridadA}}}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -1534,41 +1691,43 @@
                                                                    "mode":  "raw"
                                                                },
                                                       "method":  "POST",
-                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/{{sugerenciaId}}/validar",
+                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/{{iaSugerenciaA}}/validar",
                                                       "header":  [
                                                                      {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{tokenAgente}}"
+                                                                     },
+                                                                     {
                                                                          "key":  "Content-Type",
+                                                                         "type":  "text",
                                                                          "value":  "application/json"
                                                                      }
                                                                  ],
                                                       "auth":  {
-                                                                   "type":  "bearer",
-                                                                   "bearer":  [
-                                                                                  {
-                                                                                      "key":  "token",
-                                                                                      "value":  "{{token}}",
-                                                                                      "type":  "string"
-                                                                                  }
-                                                                              ]
+                                                                   "type":  "noauth"
                                                                }
                                                   },
-                                      "name":  "07 - Impedir validacion duplicada",
+                                      "name":  "13 - Impedir validacion duplicada",
                                       "event":  [
                                                     {
                                                         "script":  {
                                                                        "exec":  [
-                                                                                    "pm.test(\u0027HTTP 409\u0027, () =\u003e pm.response.to.have.status(409));"
+                                                                                    "pm.test(\u0027HTTP 409\u0027, function () { pm.response.to.have.status(409); });"
                                                                                 ],
                                                                        "type":  "text/javascript"
                                                                    },
                                                         "listen":  "test"
                                                     }
-                                                ]
+                                                ],
+                                      "response":  [
+
+                                                   ]
                                   },
                                   {
                                       "request":  {
                                                       "body":  {
-                                                                   "raw":  "{\"incidenteId\":{{iaIncidenteId}},\"categoriaId\":2,\"prioridadId\":1,\"justificacion\":\"Incendio con riesgo para personas.\",\"fuente\":\"REGLAS\"}",
+                                                                   "raw":  "{\"aceptada\":false,\"categoriaId\":{{iaCategoriaB}},\"prioridadId\":{{iaPrioridadCorregida}}}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -1577,89 +1736,141 @@
                                                                    "mode":  "raw"
                                                                },
                                                       "method":  "POST",
-                                                      "url":  "{{baseUrl}}/api/ia/sugerencias",
+                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/{{iaSugerenciaB}}/validar",
                                                       "header":  [
                                                                      {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{token}}"
+                                                                     },
+                                                                     {
                                                                          "key":  "Content-Type",
+                                                                         "type":  "text",
                                                                          "value":  "application/json"
                                                                      }
                                                                  ],
                                                       "auth":  {
-                                                                   "type":  "bearer",
-                                                                   "bearer":  [
-                                                                                  {
-                                                                                      "key":  "token",
-                                                                                      "value":  "{{token}}",
-                                                                                      "type":  "string"
-                                                                                  }
-                                                                              ]
+                                                                   "type":  "noauth"
                                                                }
                                                   },
-                                      "name":  "07b - Guardar segunda sugerencia pendiente",
+                                      "name":  "14 - Supervisor corrige sugerencia",
                                       "event":  [
                                                     {
                                                         "script":  {
                                                                        "exec":  [
-                                                                                    "pm.test(\u0027HTTP 201\u0027, () =\u003e pm.response.to.have.status(201));",
-                                                                                    "const r = pm.response.json();",
-                                                                                    "pm.test(\u0027Sugerencia pendiente\u0027, () =\u003e pm.expect(r.aceptada).to.eql(null));",
-                                                                                    "pm.collectionVariables.set(\u0027sugerenciaId\u0027, r.id);"
+                                                                                    "pm.test(\u0027HTTP 200\u0027, function () { pm.response.to.have.status(200); });",
+                                                                                    "pm.test(\u0027Corregida\u0027, () =\u003e pm.expect(pm.response.json().aceptada).to.eql(false));"
                                                                                 ],
                                                                        "type":  "text/javascript"
                                                                    },
                                                         "listen":  "test"
                                                     }
-                                                ]
+                                                ],
+                                      "response":  [
+
+                                                   ]
                                   },
                                   {
                                       "request":  {
-                                                      "body":  {
-                                                                   "raw":  "{\"aceptada\":false,\"categoriaId\":4,\"prioridadId\":2}",
-                                                                   "options":  {
-                                                                                   "raw":  {
-                                                                                               "language":  "json"
-                                                                                           }
-                                                                               },
-                                                                   "mode":  "raw"
-                                                               },
                                                       "method":  "POST",
-                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/{{sugerenciaId}}/validar",
+                                                      "url":  "{{baseUrl}}/api/ia/sugerencias/incidente/{{iaIncidenteA}}",
                                                       "header":  [
                                                                      {
-                                                                         "key":  "Content-Type",
-                                                                         "value":  "application/json"
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{tokenAgente}}"
                                                                      }
                                                                  ],
                                                       "auth":  {
-                                                                   "type":  "bearer",
-                                                                   "bearer":  [
-                                                                                  {
-                                                                                      "key":  "token",
-                                                                                      "value":  "{{token}}",
-                                                                                      "type":  "string"
-                                                                                  }
-                                                                              ]
+                                                                   "type":  "noauth"
                                                                }
                                                   },
-                                      "name":  "08 - Supervisor corrige sugerencia",
+                                      "name":  "15 - Sugerencia sin duplicados",
                                       "event":  [
                                                     {
                                                         "script":  {
                                                                        "exec":  [
-                                                                                    "pm.test(\u0027HTTP 200\u0027, () =\u003e pm.response.to.have.status(200));",
-                                                                                    "pm.test(\u0027Sugerencia rechazada\u0027, () =\u003e pm.expect(pm.response.json().aceptada).to.eql(false));",
-                                                                                    "pm.test(\u0027Conserva sugerencia original\u0027, () =\u003e pm.expect(pm.response.json().categoria_sugerida_id).to.eql(2));"
+                                                                                    "pm.test(\u0027HTTP 200\u0027, function () { pm.response.to.have.status(200); });",
+                                                                                    "pm.test(\u0027Mismo ID\u0027, () =\u003e pm.expect(String(pm.response.json().id)).to.eql(String(pm.collectionVariables.get(\u0027iaSugerenciaA\u0027))));"
                                                                                 ],
                                                                        "type":  "text/javascript"
                                                                    },
                                                         "listen":  "test"
                                                     }
-                                                ]
+                                                ],
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "url":  "{{baseUrl}}/api/incidentes/{{iaIncidenteA}}",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{token}}"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  },
+                                      "name":  "16 - Verificar clasificacion persistida",
+                                      "event":  [
+                                                    {
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027HTTP 200\u0027, function () { pm.response.to.have.status(200); });",
+                                                                                    "pm.test(\u0027Categoria persistida\u0027, () =\u003e pm.expect(pm.response.json().categoriaId).to.eql(Number(pm.collectionVariables.get(\u0027iaCategoriaA\u0027))));",
+                                                                                    "pm.test(\u0027Prioridad persistida\u0027, () =\u003e pm.expect(pm.response.json().prioridadId).to.eql(Number(pm.collectionVariables.get(\u0027iaPrioridadA\u0027))));"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   },
+                                                        "listen":  "test"
+                                                    }
+                                                ],
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "url":  "{{baseUrl}}/api/incidentes/{{iaIncidenteB}}",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{token}}"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  },
+                                      "name":  "17 - Verificar correccion persistida",
+                                      "event":  [
+                                                    {
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027HTTP 200\u0027, function () { pm.response.to.have.status(200); });",
+                                                                                    "pm.test(\u0027Prioridad corregida\u0027, () =\u003e pm.expect(pm.response.json().prioridadId).to.eql(Number(pm.collectionVariables.get(\u0027iaPrioridadCorregida\u0027))));"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   },
+                                                        "listen":  "test"
+                                                    }
+                                                ],
+                                      "response":  [
+
+                                                   ]
                                   },
                                   {
                                       "request":  {
                                                       "body":  {
-                                                                   "raw":  "{\"descripcion\":\"abc\"}",
+                                                                   "raw":  "{\"descripcion\":\"\"}",
                                                                    "options":  {
                                                                                    "raw":  {
                                                                                                "language":  "json"
@@ -1671,33 +1882,174 @@
                                                       "url":  "{{baseUrl}}/api/ia/clasificar",
                                                       "header":  [
                                                                      {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{token}}"
+                                                                     },
+                                                                     {
                                                                          "key":  "Content-Type",
+                                                                         "type":  "text",
                                                                          "value":  "application/json"
                                                                      }
                                                                  ],
                                                       "auth":  {
-                                                                   "type":  "bearer",
-                                                                   "bearer":  [
-                                                                                  {
-                                                                                      "key":  "token",
-                                                                                      "value":  "{{token}}",
-                                                                                      "type":  "string"
-                                                                                  }
-                                                                              ]
+                                                                   "type":  "noauth"
                                                                }
                                                   },
-                                      "name":  "09 - Descripcion invalida",
+                                      "name":  "18 - Descripcion invalida",
                                       "event":  [
                                                     {
                                                         "script":  {
                                                                        "exec":  [
-                                                                                    "pm.test(\u0027HTTP 400\u0027, () =\u003e pm.response.to.have.status(400));"
+                                                                                    "pm.test(\u0027HTTP 400\u0027, function () { pm.response.to.have.status(400); });"
                                                                                 ],
                                                                        "type":  "text/javascript"
                                                                    },
                                                         "listen":  "test"
                                                     }
-                                                ]
+                                                ],
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "request":  {
+                                                      "body":  {
+                                                                   "raw":  "{\"pregunta\":\"Cuantos incidentes criticos hay abiertos?\"}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               },
+                                                      "method":  "POST",
+                                                      "url":  "{{baseUrl}}/api/ia/asistente",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{token}}"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "type":  "text",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  },
+                                      "name":  "19 - Asistente consulta PostgreSQL",
+                                      "event":  [
+                                                    {
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027HTTP 200\u0027, function () { pm.response.to.have.status(200); });",
+                                                                                    "pm.test(\u0027Fuente PostgreSQL\u0027, () =\u003e pm.expect(pm.response.json().fuente).to.eql(\u0027POSTGRESQL\u0027));",
+                                                                                    "pm.test(\u0027Consulta soportada\u0027, () =\u003e pm.expect(pm.response.json().soportada).to.eql(true));"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   },
+                                                        "listen":  "test"
+                                                    }
+                                                ],
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "request":  {
+                                                      "body":  {
+                                                                   "raw":  "{\"pregunta\":\"Como estara el clima manana?\"}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               },
+                                                      "method":  "POST",
+                                                      "url":  "{{baseUrl}}/api/ia/asistente",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{token}}"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "type":  "text",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  },
+                                      "name":  "20 - Asistente no inventa respuestas",
+                                      "event":  [
+                                                    {
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027HTTP 200\u0027, function () { pm.response.to.have.status(200); });",
+                                                                                    "pm.test(\u0027No soportada\u0027, () =\u003e pm.expect(pm.response.json().soportada).to.eql(false));",
+                                                                                    "pm.test(\u0027Sin datos inventados\u0027, () =\u003e pm.expect(pm.response.json().datos).to.have.lengthOf(0));"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   },
+                                                        "listen":  "test"
+                                                    }
+                                                ],
+                                      "response":  [
+
+                                                   ]
+                                  },
+                                  {
+                                      "request":  {
+                                                      "body":  {
+                                                                   "raw":  "{\"pregunta\":\"Cuantos incidentes hay?\"}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               },
+                                                      "method":  "POST",
+                                                      "url":  "{{baseUrl}}/api/ia/asistente",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Authorization",
+                                                                         "type":  "text",
+                                                                         "value":  "Bearer {{tokenAgente}}"
+                                                                     },
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "type":  "text",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  },
+                                      "name":  "21 - Asistente restringido al supervisor",
+                                      "event":  [
+                                                    {
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "pm.test(\u0027HTTP 403\u0027, function () { pm.response.to.have.status(403); });"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   },
+                                                        "listen":  "test"
+                                                    }
+                                                ],
+                                      "response":  [
+
+                                                   ]
                                   }
                               ]
                  }

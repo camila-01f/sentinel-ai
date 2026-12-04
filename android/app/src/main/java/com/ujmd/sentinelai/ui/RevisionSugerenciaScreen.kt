@@ -168,10 +168,10 @@ fun RevisionSugerenciaScreen(
 @Composable
 fun RevisionSugerenciaRoute(
     api: SugerenciaIaApi,
-    usuarioId: Long,
+    incidenteId: Long,
     onVolver: () -> Unit
 ) {
-    var idTexto by remember { mutableStateOf("") }
+    val idTexto = incidenteId.toString()
     var sugerencia by remember {
         mutableStateOf<SugerenciaIaResponse?>(null)
     }
@@ -187,7 +187,8 @@ fun RevisionSugerenciaRoute(
     fun mensajeError(e: Exception): String {
         return when ((e as? HttpException)?.code()) {
             400 -> "Datos inválidos. Revisa la clasificación."
-            403 -> "Solo un supervisor puede validar."
+            401 -> "Tu sesion ha expirado. Inicia sesion nuevamente."
+            403 -> "No tienes permiso para operar sobre este incidente."
             404 -> "No se encontró el recurso solicitado."
             409 -> "La sugerencia ya fue validada. Consulta nuevamente."
             else -> "No se pudo completar la operación. Verifica la conexión."
@@ -211,7 +212,7 @@ fun RevisionSugerenciaRoute(
 
         scope.launch {
             try {
-                sugerencia = api.consultar(id)
+                sugerencia = api.obtenerPorIncidente(id)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -242,8 +243,7 @@ fun RevisionSugerenciaRoute(
                     ValidacionIaRequest(
                         aceptada = aceptada,
                         categoriaId = categoriaId,
-                        prioridadId = prioridadId,
-                        usuarioId = usuarioId
+                        prioridadId = prioridadId
                     )
                 )
 
@@ -260,6 +260,10 @@ fun RevisionSugerenciaRoute(
                 guardando = false
             }
         }
+    }
+
+    LaunchedEffect(incidenteId) {
+        consultar()
     }
 
     Column(
@@ -280,28 +284,6 @@ fun RevisionSugerenciaRoute(
             "Revisión de sugerencias IA",
             style = MaterialTheme.typography.headlineSmall
         )
-
-        OutlinedTextField(
-            value = idTexto,
-            onValueChange = {
-                idTexto = it.filter { c -> c.isDigit() }
-                sugerencia = null
-                confirmacion = null
-                error = null
-            },
-            label = { Text("ID de sugerencia") },
-            singleLine = true,
-            enabled = !ocupado,
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        Button(
-            onClick = { consultar() },
-            enabled = !ocupado,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Consultar sugerencia")
-        }
 
         if (ocupado) {
             LinearProgressIndicator(

@@ -1,12 +1,13 @@
 package com.ujmd.sentinelai
 
 import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 import retrofit2.http.*
 
-interface SentinelApi {
+interface SentinelApi : com.ujmd.sentinelai.data.SugerenciaIaApi, com.ujmd.sentinelai.data.ClasificacionIaApi, com.ujmd.sentinelai.data.AsistenteIaApi {
     // Entrega 2
     @POST("api/auth/login")
     suspend fun login(@Body request: LoginRequest): Response<LoginResponse>
@@ -55,6 +56,10 @@ interface SentinelApi {
 object RetrofitClient {
     fun create(storage: TokenStorage): SentinelApi {
         val client = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(45, TimeUnit.SECONDS)
             .addInterceptor { chain ->
                 val builder = chain.request().newBuilder()
                     .addHeader("ngrok-skip-browser-warning", "true")

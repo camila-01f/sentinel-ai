@@ -1,0 +1,8 @@
+﻿{
+    "categoriaId":  2,
+    "categoria":  "Incendio",
+    "prioridadId":  1,
+    "prioridad":  "Crítica",
+    "justificacion":  "Se trata de un incendio estructural con personas atrapadas en el interior, lo cual representa una amenaza inminente para la vida y requiere una respuesta de emergencia inmediata.",
+    "fuente":  "IA"
+}

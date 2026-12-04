@@ -21,6 +21,12 @@ class ClasificacionReglasServiceTest {
         "Hay un arbol caido en un terreno, 4, 3",
         "Una persona esta inconsciente, 5, 1",
         "Se reporta una situacion desconocida, 6, 3",
+        "Arbol caido sin personas heridas, 4, 3",
+        "Arbol caido que bloquea la calle sin personas heridas, 4, 2",
+        "Choque sin lesionados, 1, 2",
+        "Incendio sin personas atrapadas, 2, 2",
+        "Choque sin heridos pero una persona inconsciente, 1, 1",
+        "Una persona no respira, 5, 1",
         "INCENDIO EN UNA VIVIENDA, 2, 2",
         "Se reporta una inundaci\u00f3n en la zona, 3, 2"
     })

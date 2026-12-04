@@ -6,6 +6,11 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 
 interface SugerenciaIaApi {
+    @POST("api/ia/sugerencias/incidente/{incidenteId}")
+    suspend fun obtenerPorIncidente(
+        @Path("incidenteId") incidenteId: Long
+    ): SugerenciaIaResponse
+
 
     @POST("api/ia/sugerencias")
     suspend fun guardar(

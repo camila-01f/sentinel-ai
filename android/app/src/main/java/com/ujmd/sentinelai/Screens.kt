@@ -135,6 +135,7 @@ fun IncidentesListScreen(
     onNuevoIncidente: () -> Unit,
     onVerDetalle: (Incidente) -> Unit,
     onIrRecursos: () -> Unit,
+    onIrAsistente: () -> Unit,
     onIrMapa: () -> Unit,
     onIrDashboard: () -> Unit,
     onLogout: () -> Unit
@@ -160,6 +161,7 @@ fun IncidentesListScreen(
                         Icon(Icons.Default.BarChart, contentDescription = "Dashboard")
                     }
                     if (esSupervisor) {
+                        TextButton(onClick = onIrAsistente) { Text("IA") }
                         IconButton(onClick = onIrRecursos) {
                             Icon(Icons.Default.LocalShipping, contentDescription = "Recursos")
                         }
