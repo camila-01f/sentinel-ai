@@ -84,3 +84,44 @@ data class RecursoRequest(
     val tipoRecursoId: Long,
     val disponible: Boolean
 )
+
+// --- ENTREGA 3: ASIGNACIÓN, ESTADO Y BITÁCORA ---
+data class AsignacionRequest(
+    val incidenteId: Long,
+    val recursoId: Long,
+    val observaciones: String? = null
+)
+
+data class CambioEstadoRequest(
+    val estadoId: Long,
+    val comentario: String
+)
+
+data class BitacoraItem(
+    val id: Long? = null,
+    val accion: String = "",
+    val detalle: String? = null,
+    val usuarioNombre: String? = null,
+    val fecha: String? = null
+)
+
+// --- ENTREGA 3: SINCRONIZACIÓN OFFLINE (UUID) ---
+data class SyncRequest(
+    val incidentes: List<IncidenteRequest>
+)
+
+data class SyncResponse(
+    val procesados: Int = 0,
+    val duplicadosOmitidos: Int = 0,
+    val mensaje: String? = null
+)
+
+// --- ENTREGA 3: DASHBOARD OPERATIVO ---
+data class DashboardIndicadores(
+    val totalIncidentes: Int = 0,
+    val pendientes: Int = 0,
+    val enProceso: Int = 0,
+    val resueltos: Int = 0,
+    val criticos: Int = 0,
+    val recursosDisponibles: Int = 0
+)
