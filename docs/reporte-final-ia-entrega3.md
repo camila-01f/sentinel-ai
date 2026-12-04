@@ -1,0 +1,106 @@
+# Sentinel AI - Reporte final del modulo de inteligencia artificial
+
+Fecha: 4 de diciembre de 2026
+Responsable: Integrante C
+
+## Capacidades implementadas
+
+- Clasificacion de incidentes mediante Gemini.
+- Categoria, prioridad y justificacion estructuradas.
+- Fallback mediante reglas cuando Gemini no esta disponible.
+- Persistencia de sugerencias en PostgreSQL.
+- Revision humana mediante Android Jetpack Compose.
+- Aceptacion y correccion de sugerencias.
+- Auditoria de las decisiones humanas.
+- Asistente inteligente basado en consultas PostgreSQL.
+- Proteccion mediante JWT, roles y propiedad del incidente.
+
+## Resultados verificados
+
+| Prueba | Aprobadas | Fallos |
+|---|---:|---:|
+| Backend Maven | 56 | 0 |
+| Android Gradle | 5 | 0 |
+| Comprobaciones funcionales de seguridad y persistencia | 11 | 0 |
+
+Total: 72 comprobaciones aprobadas.
+
+## Clasificacion real
+
+Entrada ficticia: vivienda en llamas con personas atrapadas.
+
+Resultado:
+- Categoria: Incendio.
+- Prioridad: Critica.
+- Fuente: IA.
+- Justificacion generada por Gemini.
+
+Modelo configurado: gemini-3.1-flash-lite.
+
+## Validacion humana
+
+Incidente 12:
+- Sugerencia de incendio con prioridad critica.
+- Aceptada por el agente propietario.
+- Categoria y prioridad persistidas correctamente.
+
+Incidente 13:
+- Sugerencia de arbol caido con prioridad media.
+- Corregida por el supervisor a prioridad alta.
+- Correccion persistida correctamente.
+
+## Seguridad
+
+- Agente consulta y valida sus propios incidentes: HTTP 200.
+- Acceso del agente a sugerencias ajenas: HTTP 403.
+- Acceso sin autenticacion: HTTP 401.
+- Validacion duplicada: HTTP 409.
+- Generacion repetida conserva el mismo identificador.
+- Asistente disponible exclusivamente para supervisores.
+- La identidad del usuario se obtiene del JWT.
+- La clave Gemini permanece en el backend mediante variables de entorno.
+
+## Asistente inteligente
+
+Consulta: Cuantos incidentes criticos hay abiertos?
+
+Resultado observado: 5 incidentes criticos abiertos.
+Fuente: POSTGRESQL.
+
+El resultado corresponde al momento de la prueba y cambia
+segun los registros existentes en la base de datos.
+
+Las preguntas no soportadas reciben una respuesta explicita,
+sin inventar datos.
+
+El asistente reconoce intenciones mediante reglas y ejecuta
+consultas predefinidas. No genera SQL libre mediante un LLM.
+
+## Integracion
+
+- Backend Spring Boot 3.4.5.
+- PostgreSQL 17.11 con 11 tablas.
+- Android Kotlin, Compose y Retrofit.
+- APK debug compilado e instalado en dispositivo fisico.
+- Integracion con los cambios Android de Entrega 3.
+
+## Evidencia Git
+
+- f768988: revision Android por incidente.
+- f342e78: asistente inteligente.
+- 2ce1765: integracion Android Entrega 3.
+- 33fac55: seguridad de sugerencias y asistente.
+
+## Pendientes de verificacion final
+
+- Ejecutar la coleccion Postman actualizada.
+- Revalidar fallback con Gemini desactivado.
+- Capturar evidencias funcionales en Android.
+- Integrar y verificar clasificacion durante sincronizacion offline.
+- Publicar la rama y solicitar revision mediante Pull Request.
+
+La sincronizacion offline depende de la integracion con el
+backend correspondiente. No se declara aprobada sin una
+prueba completa de extremo a extremo.
+
+Todas las pruebas utilizan datos ficticios de demostracion.
