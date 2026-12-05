@@ -97,6 +97,8 @@ class IncidentesViewModel(
                 incidentes = apiProvider().getIncidentes()
             } catch (_: IOException) {
                 error = "Aún no hay conexión con el servidor para sincronizar"
+            } catch (e: Exception) {
+                error = "Error al sincronizar: ${e.localizedMessage}"
             } finally {
                 cargando = false
             }
@@ -108,11 +110,25 @@ class IncidentesViewModel(
         val pendientes = queue.obtenerPendientes()
         if (pendientes.isEmpty()) return
 
-        val res = apiProvider().sincronizarIncidentes(SyncRequest(pendientes))
-        if (res.isSuccessful) {
-            queue.marcarSincronizados(pendientes.map { it.uuid })
-            val procesados = res.body()?.procesados ?: pendientes.size
-            mensajeSync = "Sincronizados $procesados incidente(s) pendientes sin duplicados"
+        val api = apiProvider()
+        val sincronizadosIds = mutableListOf<String>()
+        var ultimoError: Int? = null
+
+        for (item in pendientes) {
+            val res = api.crearIncidente(item)
+            if (res.isSuccessful || res.code() == 409) {
+                sincronizadosIds.add(item.uuid)
+            } else {
+                ultimoError = res.code()
+            }
+        }
+
+        if (sincronizadosIds.isNotEmpty()) {
+            queue.marcarSincronizados(sincronizadosIds)
+            mensajeSync = "Sincronizados ${sincronizadosIds.size} incidente(s) pendientes sin duplicados"
+        }
+        if (sincronizadosIds.size < pendientes.size && ultimoError != null) {
+            error = "No se pudieron sincronizar todos los pendientes (HTTP $ultimoError)"
         }
     }
 

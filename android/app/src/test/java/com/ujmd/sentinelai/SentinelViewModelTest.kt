@@ -120,6 +120,7 @@ class SentinelViewModelTest {
         override suspend fun getCategorias() = emptyList<CatalogoItem>()
         override suspend fun getIncidentes() = emptyList<Incidente>()
         override suspend fun crearIncidente(request: IncidenteRequest) = throw NotImplementedError()
+        override suspend fun actualizarIncidente(id: Long, request: IncidenteUpdateRequest) = throw NotImplementedError()
         override suspend fun getRecursos() = emptyList<Recurso>()
         override suspend fun crearRecurso(request: RecursoRequest) = throw NotImplementedError()
         override suspend fun actualizarRecurso(id: Long, request: RecursoRequest) = throw NotImplementedError()

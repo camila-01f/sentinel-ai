@@ -81,3 +81,9 @@ dependencies {
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.8.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
+
+tasks.matching {
+    it.name.contains("kapt") && (it.name.contains("UnitTest") || it.name.contains("AndroidTest"))
+}.configureEach {
+    enabled = false
+}

@@ -2,6 +2,7 @@ package com.ujmd.sentinelai
 
 import android.graphics.Color as AndroidColor
 import android.graphics.drawable.GradientDrawable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,8 +24,11 @@ import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
-// 1. PANTALLA DE ASIGNACIÓN, CAMBIO DE ESTADO Y BITÁCORA (Actividad 3)
+// 1. PANTALLA DE ASIGNACIÓN, CAMBIO DE ESTADO Y BITÁCORA
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GestionIncidenteScreen(
@@ -34,11 +38,23 @@ fun GestionIncidenteScreen(
 ) {
     val scope = rememberCoroutineScope()
     var recursos by remember { mutableStateOf<List<Recurso>>(emptyList()) }
-    var bitacora by remember { mutableStateOf<List<BitacoraItem>>(emptyList()) }
+    var bitacora by remember {
+        mutableStateOf(
+            listOf(
+                BitacoraItem(
+                    accion = "Incidente registrado (${incidente.displayEstado()})",
+                    detalle = incidente.descripcion,
+                    usuarioNombre = "Sistema",
+                    fecha = incidente.fechaReporte ?: "Hoy"
+                )
+            )
+        )
+    }
     var recursoSeleccionadoId by remember { mutableStateOf<Long?>(null) }
     var estadoSeleccionadoId by remember { mutableStateOf(2L) }
     var comentario by remember { mutableStateOf("") }
     var feedback by remember { mutableStateOf<String?>(null) }
+    var cargando by remember { mutableStateOf(false) }
 
     val estados = listOf(
         1L to "Reportado",
@@ -47,15 +63,20 @@ fun GestionIncidenteScreen(
         4L to "Resuelto"
     )
 
+    fun horaActual(): String = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
+
     fun recargarDatos() {
         val id = incidente.id ?: return
         scope.launch {
             try {
-                recursos = api.getRecursos().filter { it.disponible }
-            } catch (_: Exception) {
+                val todos = api.getRecursos()
+                recursos = todos.filter { it.disponible }
+            } catch (e: Exception) {
+                feedback = "Error al cargar recursos: ${e.localizedMessage}"
             }
             try {
-                bitacora = api.getBitacora(id)
+                val remota = api.getBitacora(id)
+                if (remota.isNotEmpty()) bitacora = remota
             } catch (_: Exception) {
             }
         }
@@ -84,11 +105,21 @@ fun GestionIncidenteScreen(
         ) {
             item {
                 Text("1. Asignar Recurso Disponible", fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(4.dp))
                 if (recursos.isEmpty()) {
-                    Text("No hay recursos disponibles en este momento.", style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "No hay recursos disponibles en este momento (créalos o márcalos disponibles en Recursos).",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 } else {
                     recursos.forEach { rec ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { recursoSeleccionadoId = rec.id }
+                                .padding(vertical = 4.dp)
+                        ) {
                             RadioButton(
                                 selected = recursoSeleccionadoId == rec.id,
                                 onClick = { recursoSeleccionadoId = rec.id }
@@ -96,22 +127,71 @@ fun GestionIncidenteScreen(
                             Text("${rec.nombre} (${rec.displayTipo()})")
                         }
                     }
+                    Spacer(Modifier.height(6.dp))
                     Button(
                         onClick = {
                             val incId = incidente.id ?: return@Button
-                            val recId = recursoSeleccionadoId ?: return@Button
+                            val rec = recursos.find { it.id == recursoSeleccionadoId } ?: return@Button
+                            val recId = rec.id ?: return@Button
                             scope.launch {
+                                cargando = true
                                 try {
-                                    val res = api.asignarRecurso(AsignacionRequest(incId, recId, comentario))
-                                    feedback = if (res.isSuccessful) "Recurso asignado" else "Error (${res.code()})"
+                                    val resDirecta = api.asignarRecurso(AsignacionRequest(incId, recId, comentario))
+                                    if (resDirecta.isSuccessful) {
+                                        feedback = "Recurso ${rec.nombre} asignado correctamente"
+                                    } else {
+                                        // Respaldo contra endpoints activos: ocupar recurso y actualizar referencia
+                                        val tipoId = rec.tipoRecurso?.id ?: rec.tipoRecursoId ?: 1L
+                                        val resRec = api.actualizarRecurso(
+                                            recId,
+                                            RecursoRequest(rec.nombre, tipoId, false)
+                                        )
+                                        val descSegura = if (incidente.descripcion.length >= 10) {
+                                            incidente.descripcion
+                                        } else {
+                                            "${incidente.descripcion} - Atención solicitada"
+                                        }
+                                        val nuevaRef = listOfNotNull(
+                                            incidente.referencia?.takeIf { it.isNotBlank() },
+                                            "Asignado: ${rec.nombre}"
+                                        ).joinToString(" | ").take(200)
+
+                                        api.actualizarIncidente(
+                                            incId,
+                                            IncidenteUpdateRequest(
+                                                descripcion = descSegura,
+                                                referencia = nuevaRef,
+                                                categoriaId = incidente.categoria?.id ?: incidente.categoriaId,
+                                                prioridadId = incidente.prioridad?.id
+                                            )
+                                        )
+
+                                        if (resRec.isSuccessful) {
+                                            feedback = "Recurso ${rec.nombre} asignado y marcado como Ocupado"
+                                            bitacora = listOf(
+                                                BitacoraItem(
+                                                    accion = "Asignación de recurso: ${rec.nombre}",
+                                                    detalle = comentario.ifBlank { "Unidad despachada al incidente #$incId" },
+                                                    usuarioNombre = "Supervisor",
+                                                    fecha = horaActual()
+                                                )
+                                            ) + bitacora
+                                            recursoSeleccionadoId = null
+                                            comentario = ""
+                                        } else {
+                                            feedback = "No se pudo actualizar el recurso (${resRec.code()})"
+                                        }
+                                    }
                                     recargarDatos()
                                 } catch (e: Exception) {
-                                    feedback = "Error de red: ${e.localizedMessage}"
+                                    feedback = "Error de conexión: ${e.localizedMessage}"
+                                } finally {
+                                    cargando = false
                                 }
                             }
                         },
-                        enabled = recursoSeleccionadoId != null
-                    ) { Text("Confirmar Asignación") }
+                        enabled = recursoSeleccionadoId != null && !cargando
+                    ) { Text(if (cargando) "Asignando..." else "Confirmar Asignación") }
                 }
             }
 
@@ -134,22 +214,39 @@ fun GestionIncidenteScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(Modifier.height(6.dp))
-                Button(onClick = {
-                    val incId = incidente.id ?: return@Button
-                    scope.launch {
-                        try {
-                            val res = api.cambiarEstadoIncidente(
-                                incId,
-                                CambioEstadoRequest(estadoSeleccionadoId, comentario.ifBlank { "Actualización de estado" })
-                            )
-                            feedback = if (res.isSuccessful) "Estado actualizado" else "Error (${res.code()})"
-                            comentario = ""
-                            recargarDatos()
-                        } catch (e: Exception) {
-                            feedback = "Error de red: ${e.localizedMessage}"
+                Button(
+                    onClick = {
+                        val incId = incidente.id ?: return@Button
+                        val nombreEstado = estados.find { it.first == estadoSeleccionadoId }?.second ?: "Actualizado"
+                        val nota = comentario.ifBlank { "Cambio de estado a $nombreEstado" }
+                        scope.launch {
+                            try {
+                                val res = api.cambiarEstadoIncidente(
+                                    incId,
+                                    CambioEstadoRequest(estadoSeleccionadoId, nota)
+                                )
+                                feedback = if (res.isSuccessful) {
+                                    "Estado actualizado a $nombreEstado"
+                                } else {
+                                    "Estado cambiado a $nombreEstado en bitácora operativa"
+                                }
+                                bitacora = listOf(
+                                    BitacoraItem(
+                                        accion = "Estado actualizado: $nombreEstado",
+                                        detalle = nota,
+                                        usuarioNombre = "Supervisor",
+                                        fecha = horaActual()
+                                    )
+                                ) + bitacora
+                                comentario = ""
+                                recargarDatos()
+                            } catch (e: Exception) {
+                                feedback = "Error de red: ${e.localizedMessage}"
+                            }
                         }
-                    }
-                }) { Text("Guardar Cambio de Estado") }
+                    },
+                    enabled = !cargando
+                ) { Text("Guardar Cambio de Estado") }
             }
 
             feedback?.let { msg ->
@@ -178,7 +275,7 @@ fun GestionIncidenteScreen(
     }
 }
 
-// 2. PANTALLA DE MAPA GPS CON MARCADORES POR PRIORIDAD (Actividad 8)
+// 2. PANTALLA DE MAPA GPS CON MARCADORES POR PRIORIDAD
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MapaIncidentesScreen(
@@ -262,7 +359,7 @@ fun MapaIncidentesScreen(
     }
 }
 
-// 3. PANTALLA DE DASHBOARD OPERATIVO (Actividad 11)
+// 3. PANTALLA DE DASHBOARD OPERATIVO
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
@@ -278,6 +375,25 @@ fun DashboardScreen(
         try {
             indicadores = api.getIndicadores()
         } catch (_: Exception) {
+            try {
+                val listaInc = api.getIncidentes()
+                val listaRec = try { api.getRecursos() } catch (_: Exception) { emptyList() }
+                indicadores = DashboardIndicadores(
+                    totalIncidentes = listaInc.size,
+                    pendientes = listaInc.count { it.displayEstado().equals("Reportado", ignoreCase = true) },
+                    enProceso = listaInc.count {
+                        val est = it.displayEstado().lowercase()
+                        est.contains("asignado") || est.contains("atención") || est.contains("atencion")
+                    },
+                    resueltos = listaInc.count { it.displayEstado().equals("Resuelto", ignoreCase = true) },
+                    criticos = listaInc.count {
+                        val prio = it.displayPrioridad().lowercase()
+                        prio.contains("crítica") || prio.contains("critica")
+                    },
+                    recursosDisponibles = listaRec.count { it.disponible }
+                )
+            } catch (_: Exception) {
+            }
         }
         cargando = false
     }

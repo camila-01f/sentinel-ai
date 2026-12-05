@@ -19,6 +19,11 @@ interface SentinelApi {
 
     @POST("api/incidentes")
     suspend fun crearIncidente(@Body request: IncidenteRequest): Response<Incidente>
+    @PUT("api/incidentes/{id}")
+    suspend fun actualizarIncidente(
+        @Path("id") id: Long,
+        @Body request: IncidenteUpdateRequest
+    ): Response<Incidente>
 
     @GET("api/recursos")
     suspend fun getRecursos(): List<Recurso>

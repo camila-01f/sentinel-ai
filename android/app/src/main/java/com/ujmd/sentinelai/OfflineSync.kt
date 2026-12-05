@@ -1,9 +1,27 @@
 package com.ujmd.sentinelai
 
 import android.content.Context
-import androidx.room.*
-import androidx.work.*
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Entity
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.PrimaryKey
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.work.BackoffPolicy
+import androidx.work.Constraints
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
 import kotlinx.coroutines.flow.Flow
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 
 interface OfflineQueueStorage {
@@ -23,26 +41,30 @@ data class IncidentePendienteEntity(
     val longitud: Double,
     val referencia: String,
     val categoriaId: Long?,
-    val estadoSync: String = "PENDIENTE",
-    val creadoEn: Long = System.currentTimeMillis()
+    val creadoEn: Long = System.currentTimeMillis(),
+    val sincronizado: Boolean = false
 )
 
 @Dao
 interface IncidentePendienteDao {
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertar(item: IncidentePendienteEntity)
 
-    @Query("SELECT * FROM incidentes_pendientes WHERE estadoSync = 'PENDIENTE' ORDER BY creadoEn ASC")
-    suspend fun obtenerPendientes(): List<IncidentePendienteEntity>
+    @Query("SELECT * FROM incidentes_pendientes WHERE sincronizado = 0 ORDER BY creadoEn ASC")
+    suspend fun listarPendientes(): List<IncidentePendienteEntity>
 
-    @Query("SELECT COUNT(*) FROM incidentes_pendientes WHERE estadoSync = 'PENDIENTE'")
-    fun contarPendientesFlow(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM incidentes_pendientes WHERE sincronizado = 0")
+    fun contarPendientes(): Flow<Int>
 
-    @Query("UPDATE incidentes_pendientes SET estadoSync = 'SINCRONIZADO' WHERE uuid IN (:uuids)")
+    @Query("UPDATE incidentes_pendientes SET sincronizado = 1 WHERE uuid IN (:uuids)")
     suspend fun marcarSincronizados(uuids: List<String>)
 }
 
-@Database(entities = [IncidentePendienteEntity::class], version = 1, exportSchema = false)
+@Database(
+    entities = [IncidentePendienteEntity::class],
+    version = 1,
+    exportSchema = false
+)
 abstract class SentinelLocalDatabase : RoomDatabase() {
     abstract fun pendienteDao(): IncidentePendienteDao
 
@@ -52,11 +74,13 @@ abstract class SentinelLocalDatabase : RoomDatabase() {
 
         fun getInstance(context: Context): SentinelLocalDatabase {
             return INSTANCE ?: synchronized(this) {
-                Room.databaseBuilder(
+                val instance = Room.databaseBuilder(
                     context.applicationContext,
                     SentinelLocalDatabase::class.java,
-                    "sentinel_local.db"
-                ).build().also { INSTANCE = it }
+                    "sentinel_offline_db"
+                ).build()
+                INSTANCE = instance
+                instance
             }
         }
     }
@@ -65,7 +89,12 @@ abstract class SentinelLocalDatabase : RoomDatabase() {
 class RoomOfflineQueueStorage(private val context: Context) : OfflineQueueStorage {
     private val dao = SentinelLocalDatabase.getInstance(context).pendienteDao()
 
-    override val pendientesCount: Flow<Int> = dao.contarPendientesFlow()
+    override val pendientesCount: Flow<Int> = dao.contarPendientes()
+
+    private fun formatearFechaIso(millis: Long): String {
+        val sdf = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US)
+        return sdf.format(Date(millis))
+    }
 
     override suspend fun guardarPendiente(req: IncidenteRequest) {
         dao.insertar(
@@ -76,13 +105,15 @@ class RoomOfflineQueueStorage(private val context: Context) : OfflineQueueStorag
                 latitud = req.latitud,
                 longitud = req.longitud,
                 referencia = req.referencia,
-                categoriaId = req.categoriaId
+                categoriaId = req.categoriaId,
+                creadoEn = System.currentTimeMillis(),
+                sincronizado = false
             )
         )
     }
 
     override suspend fun obtenerPendientes(): List<IncidenteRequest> {
-        return dao.obtenerPendientes().map {
+        return dao.listarPendientes().map {
             IncidenteRequest(
                 uuid = it.uuid,
                 descripcion = it.descripcion,
@@ -90,76 +121,71 @@ class RoomOfflineQueueStorage(private val context: Context) : OfflineQueueStorag
                 latitud = it.latitud,
                 longitud = it.longitud,
                 referencia = it.referencia,
-                categoriaId = it.categoriaId
+                categoriaId = it.categoriaId,
+                fechaReporte = formatearFechaIso(it.creadoEn)
             )
         }
     }
 
     override suspend fun marcarSincronizados(uuids: List<String>) {
-        if (uuids.isNotEmpty()) dao.marcarSincronizados(uuids)
+        if (uuids.isNotEmpty()) {
+            dao.marcarSincronizados(uuids)
+        }
     }
 
     override fun programarSyncBackground() {
-        SyncIncidentesWorker.programarSincronizacion(context)
+        val constraints = Constraints.Builder()
+            .setRequiredNetworkType(NetworkType.CONNECTED)
+            .build()
+
+        val request = OneTimeWorkRequestBuilder<SyncIncidentesWorker>()
+            .setConstraints(constraints)
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
+            .build()
+
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            "sync_incidentes_offline",
+            ExistingWorkPolicy.REPLACE,
+            request
+        )
     }
 }
 
 class SyncIncidentesWorker(
     appContext: Context,
-    params: WorkerParameters
-) : CoroutineWorker(appContext, params) {
+    workerParams: WorkerParameters
+) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
-        val db = SentinelLocalDatabase.getInstance(applicationContext)
-        val dao = db.pendienteDao()
-        val pendientes = dao.obtenerPendientes()
+        val session = SessionManager(applicationContext)
+        if (session.getToken().isNullOrBlank()) return Result.success()
 
+        val storage = RoomOfflineQueueStorage(applicationContext)
+        val pendientes = storage.obtenerPendientes()
         if (pendientes.isEmpty()) return Result.success()
 
-        val storage = SessionManager(applicationContext)
-        val api = RetrofitClient.create(storage)
-
-        val payload = pendientes.map {
-            IncidenteRequest(
-                uuid = it.uuid,
-                descripcion = it.descripcion,
-                origen = it.origen,
-                latitud = it.latitud,
-                longitud = it.longitud,
-                referencia = it.referencia,
-                categoriaId = it.categoriaId
-            )
-        }
-
         return try {
-            val response = api.sincronizarIncidentes(SyncRequest(payload))
-            if (response.isSuccessful) {
-                dao.marcarSincronizados(pendientes.map { it.uuid })
+            val api = RetrofitClient.create(session)
+            val sincronizadosIds = mutableListOf<String>()
+
+            for (item in pendientes) {
+                val res = api.crearIncidente(item)
+                if (res.isSuccessful || res.code() == 409) {
+                    sincronizadosIds.add(item.uuid)
+                }
+            }
+
+            if (sincronizadosIds.isNotEmpty()) {
+                storage.marcarSincronizados(sincronizadosIds)
+            }
+
+            if (sincronizadosIds.size == pendientes.size) {
                 Result.success()
             } else {
                 Result.retry()
             }
         } catch (_: Exception) {
             Result.retry()
-        }
-    }
-
-    companion object {
-        fun programarSincronizacion(context: Context) {
-            val constraints = Constraints.Builder()
-                .setRequiredNetworkType(NetworkType.CONNECTED)
-                .build()
-
-            val workRequest = OneTimeWorkRequestBuilder<SyncIncidentesWorker>()
-                .setConstraints(constraints)
-                .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
-                .build()
-
-            WorkManager.getInstance(context).enqueueUniqueWork(
-                "sync_incidentes_work",
-                ExistingWorkPolicy.REPLACE,
-                workRequest
-            )
         }
     }
 }

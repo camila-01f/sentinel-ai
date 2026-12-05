@@ -64,7 +64,8 @@ data class IncidenteRequest(
     val latitud: Double,
     val longitud: Double,
     val referencia: String,
-    val categoriaId: Long? = null
+    val categoriaId: Long? = null,
+    val fechaReporte: String? = null
 )
 
 // --- RECURSOS ---
@@ -124,4 +125,11 @@ data class DashboardIndicadores(
     val resueltos: Int = 0,
     val criticos: Int = 0,
     val recursosDisponibles: Int = 0
+)
+
+data class IncidenteUpdateRequest(
+    val descripcion: String,
+    val referencia: String?,
+    val categoriaId: Long? = null,
+    val prioridadId: Long? = null
 )
